@@ -427,13 +427,26 @@ class BackupRestoreService
                 }
 
                 $table = substr($line, 13, strpos($line, '`', 13) - 13);
+                $wanted = isset($ids[$table]) || $table === 'migrations';
+                $stmt = $line;
+
+                // MariaDB يكتب الأمر على عدة أسطر حتى الفاصلة المنقوطة
+                while (! str_ends_with(rtrim($line), ';') && ($line = fgets($handle)) !== false) {
+                    if ($wanted) {
+                        $stmt .= $line;
+                    }
+                }
+
+                if (! $wanted) {
+                    continue;
+                }
 
                 if (isset($ids[$table])) {
-                    foreach ($this->columnValues($line, 0) as $id) {
+                    foreach ($this->columnValues($stmt, 0) as $id) {
                         $ids[$table][] = $id;
                     }
-                } elseif ($table === 'migrations') {
-                    foreach ($this->columnValues($line, 1) as $name) {
+                } else {
+                    foreach ($this->columnValues($stmt, 1) as $name) {
                         $migrations[] = $name;
                     }
                 }
@@ -450,9 +463,9 @@ class BackupRestoreService
     {
         $values = [];
         $len = strlen($line);
-        $i = strpos($line, ' VALUES ');
 
-        if ($i === false) {
+        // VALUES قد يليها مسافة أو سطر جديد
+        if (! preg_match('/\sVALUES\s/', $line, $m, PREG_OFFSET_CAPTURE)) {
             return $values;
         }
 
@@ -461,7 +474,7 @@ class BackupRestoreService
         $buf = '';
         $inStr = false;
 
-        for ($i += 8; $i < $len; $i++) {
+        for ($i = $m[0][1] + strlen($m[0][0]); $i < $len; $i++) {
             $ch = $line[$i];
 
             // داخل نص: نتجاهل الفواصل والأقواس
