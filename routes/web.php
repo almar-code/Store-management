@@ -22,6 +22,7 @@ use App\Http\Controllers\AdminNotificationController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\LegalController;
 use App\Http\Controllers\BackupRestoreController;
+use App\Http\Controllers\SmartAssistantController;
 
 use Illuminate\Http\Request;
 Route::middleware(['auth'])->group(function () {
@@ -216,6 +217,21 @@ Route::get('backup-restores', [BackupRestoreController::class, 'index'])->middle
 Route::get('backup-restores/{restore}', [BackupRestoreController::class, 'show'])
     ->whereNumber('restore')
     ->middleware('check.permission:مدير المتجر');
+
+    // المساعد الذكي
+
+Route::get('/smart-assistant', [
+    SmartAssistantController::class,
+    'chat'
+])->name('smart-assistant.chat');
+
+Route::post('/smart-assistant/send', [
+    SmartAssistantController::class,
+    'send'
+])->middleware('throttle:10,1')
+  ->name('smart-assistant.send');
+
+
 
 });
 
