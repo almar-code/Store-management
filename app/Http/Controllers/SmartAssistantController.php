@@ -133,6 +133,12 @@ class SmartAssistantController extends Controller
 
                     'user_id' => (string) $user->user_id,
 
+                    // يطلب من المساعد عدم الاتصال بهذه الاستضافة لرفع الصورة،
+                    // لأن عملية PHP هذه ما زالت تنتظر الرد ولا تتوفر عملية أخرى
+                    // على الاستضافة المجانية. يرجع المساعد اسم الصورة ونحفظها هنا.
+
+                    'defer_image_upload' => 'true',
+
                 ]
 
             );
@@ -182,6 +188,23 @@ class SmartAssistantController extends Controller
             }
 
 
+            // حفظ الصورة بالاسم الذي ولّده المساعد وخزّنه في قاعدة البيانات
+
+            if ($request->hasFile('image')) {
+
+                $this->storeDeferredImages(
+
+                    $request->file('image'),
+
+                    is_array($data['images'] ?? null) ? $data['images'] : [],
+
+                    $user->user_id
+
+                );
+
+            }
+
+
             // إرجاع الخطة والنتيجة
 
             return response()->json([
@@ -227,6 +250,81 @@ class SmartAssistantController extends Controller
                 'message' => 'حدث خطأ أثناء معالجة الطلب.'
 
             ], 500);
+
+        }
+    }
+
+
+    // حفظ الصورة المرفوعة في مجلد نوعها بالاسم الذي أرجعه المساعد
+    // (نفس المجلدات المستخدمة في Api\ProductController::uploadProductImage)
+
+    private function storeDeferredImages($image, array $images, $userId): void
+    {
+        $folders = [
+
+            'product' => 'products',
+
+            'subcategory' => 'subcategory',
+
+            'advertisement' => 'Advertisement',
+
+        ];
+
+        foreach ($images as $item) {
+
+            $type = is_array($item) ? ($item['type'] ?? null) : null;
+
+            $name = is_array($item) ? ($item['image_name'] ?? null) : null;
+
+            // قبول الاسم فقط بالصيغة التي يولدها المساعد، لمنع أي مسار غير متوقع
+
+            if (
+
+                !is_string($type) || !isset($folders[$type]) ||
+
+                !is_string($name) ||
+
+                !preg_match('/^[a-f0-9]{32}\.(jpg|jpeg|png|webp|gif)$/', $name)
+
+            ) {
+
+                Log::warning('Smart Assistant returned invalid image entry', [
+
+                    'user_id' => $userId,
+
+                ]);
+
+                continue;
+
+            }
+
+            try {
+
+                $destinationPath = public_path('storage/uploads/' . $folders[$type]);
+
+                if (!file_exists($destinationPath)) {
+
+                    mkdir($destinationPath, 0755, true);
+
+                }
+
+                // نسخ بدل النقل، حتى يمكن حفظ نفس الصورة لأكثر من نوع في طلب واحد
+
+                copy($image->getRealPath(), $destinationPath . '/' . $name);
+
+            } catch (\Throwable $e) {
+
+                Log::error('Smart Assistant image save failed', [
+
+                    'user_id' => $userId,
+
+                    'type' => $type,
+
+                    'exception' => get_class($e),
+
+                ]);
+
+            }
 
         }
     }
