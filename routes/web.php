@@ -230,7 +230,12 @@ Route::post('/smart-assistant/send', [
     'send'
 ])->middleware('throttle:10,1')
   ->name('smart-assistant.send');
-
+  
+Route::post('/smart-assistant/stream', [
+    SmartAssistantController::class,
+    'stream'
+])->middleware('throttle:10,1')
+  ->name('smart-assistant.stream');
 
 
 });
