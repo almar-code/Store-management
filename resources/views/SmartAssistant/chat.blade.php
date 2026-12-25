@@ -1880,85 +1880,99 @@
 
             if (executionEpoch !== requestEpoch) return;
             const response = await fetch(
-
-                @json(route('smart-assistant.send')),
-
+                @json(route('smart-assistant.stream')),
                 {
-
                     method: 'POST',
-
                     headers: {
-
-                        'Accept': 'application/json',
-
+                        'Accept': 'text/event-stream',
                         'X-CSRF-TOKEN': @json(csrf_token())
-
                     },
-
                     body: formData
-
                 }
-
             );
+            if (executionEpoch !== requestEpoch) return;
+            if (!response.ok || !response.body) {
+                const data = await response.json().catch(() => null);
+                throw new Error(data?.message || 'تعذر معالجة الطلب.');
+            }
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+            let botText = '';
+            let botContent = null;
+            let planning = [];
+            let hadError = false;
 
+            // إنشاء فقاعة الرد مرة واحدة
+            function ensureBot() {
+                if (!botContent) {
+                    typing.remove();
+                    botContent = addMessage('bot', '').querySelector('.sa-message-text');
+                }
+            }
 
-            const data = await response.json().catch(() => null);
+            // كتابة النص تدريجياً (تأثير الكتابة)
+            async function typeText(text) {
+                ensureBot();
+                for (let i = 0; i < text.length; i += 3) {
+                    if (executionEpoch !== requestEpoch) return;
+                    botText += text.slice(i, i + 3);
+                    botContent.textContent = botText;
+                    scrollBottom();
+                    await new Promise(resolve => setTimeout(resolve, 15));
+                }
+            }
+
+            async function handleEvent(event) {
+                if (event.type === 'status') {
+                    setStatus(event.text, 'loading');
+                } else if (event.type === 'plan') {
+                    planning = Array.isArray(event.steps) ? event.steps : [];
+                    renderPlan(planning);
+                } else if (event.type === 'step') {
+                    setStatus('جاري تنفيذ الخطوة ' + event.index + ': ' + event.name, 'loading');
+                } else if (event.type === 'text') {
+                    await typeText(event.text || '');
+                } else if (event.type === 'error') {
+                    hadError = true;
+                    await typeText((event.text || 'حدث خطأ.') + '\n');
+                }
+            }
+
+            // قراءة البث وتقسيمه إلى أحداث
+            let finished = false;
+            while (!finished) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true });
+                let pos;
+                while ((pos = buffer.indexOf('\n\n')) !== -1) {
+                    const raw = buffer.slice(0, pos);
+                    buffer = buffer.slice(pos + 2);
+                    if (!raw.startsWith('data: ')) continue;
+                    let event;
+                    try { event = JSON.parse(raw.slice(6)); } catch (e) { continue; }
+                    if (event.type === 'done') { finished = true; break; }
+                    await handleEvent(event);
+                    if (executionEpoch !== requestEpoch) return;
+                }
+            }
+            reader.cancel().catch(() => {});
             if (executionEpoch !== requestEpoch) return;
 
-
             typing.remove();
-
-
-            if (!response.ok) {
-
-                throw new Error(
-
-                    data?.message ||
-
-                    'تعذر معالجة الطلب.'
-
-                );
-
-            }
-
-
-            if (!data || typeof data.result !== 'string') {
-
-                throw new Error(
-
-                    'استجابة المساعد الذكي غير صالحة.'
-
-                );
-
-            }
-
-
-            // عرض خطة التنفيذ
-
-            renderPlan(data.planning);
-
-
-            // عرض نتيجة المساعد
-
-            addMessage(
-
-                'bot',
-
-                data.result || 'لم تصل نتيجة من المساعد.'
-
-            );
-
-
-            setStatus('تم استلام النتيجة', 'done');
-
-            conversation.messages.push({ role: 'bot', text: data.result || 'لم تصل نتيجة من المساعد.', error: false });
-            conversation.planning = Array.isArray(data.planning)
-                ? data.planning.map(step => ({ step_name: String(step?.step_name || '') }))
-                : [];
-            conversation.status = { text: 'تم استلام النتيجة', state: 'done' };
+            botText = botText.trim() || 'لم تصل نتيجة من المساعد.';
+            ensureBot();
+            botContent.textContent = botText;
+            if (hadError) botContent.parentElement.classList.add('sa-error');
+            const finalText = hadError ? 'تعذر معالجة الطلب' : 'تم استلام النتيجة';
+            const finalState = hadError ? 'error' : 'done';
+            setStatus(finalText, finalState);
+            conversation.messages.push({ role: 'bot', text: botText, error: hadError });
+            conversation.planning = planning.map(step => ({ step_name: String(step?.step_name || '') }));
+            conversation.status = { text: finalText, state: finalState };
             conversation.pending = false;
             updateConversation(conversation);
-
 
         } catch (error) {
 
