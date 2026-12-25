@@ -255,6 +255,115 @@ class SmartAssistantController extends Controller
     }
 
 
+        // بث رد المساعد الذكي على شكل أحداث (SSE)
+    public function stream(Request $request)
+    {
+        $validated = $request->validate([
+            'request' => 'required|string|max:5000',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240',
+        ]);
+        $user = $request->user();
+        if (!$user) {
+            return response()->json(['message' => 'يجب تسجيل الدخول أولاً.'], 401);
+        }
+        $hasPermission = $user->userPermissions()
+            ->where('is_active', 1)
+            ->whereIn('permission_id', [1, 2, 3])
+            ->exists();
+        if (!$hasPermission) {
+            return response()->json(['message' => 'لا تمتلك صلاحية استخدام المساعد الذكي.'], 403);
+        }
+        $apiUrl = config('services.smart_assistant.url');
+        $apiKey = config('services.smart_assistant.key');
+        if (!$apiUrl || !$apiKey) {
+            return response()->json(['message' => 'إعدادات المساعد الذكي غير مكتملة.'], 503);
+        }
+        $image = $request->file('image');
+
+        return response()->stream(function () use ($validated, $user, $apiUrl, $apiKey, $image) {
+            // إيقاف التخزين المؤقت للإخراج في PHP
+            while (ob_get_level() > 0) {
+                ob_end_flush();
+            }
+            $send = function (array $event) {
+                echo 'data: ' . json_encode($event, JSON_UNESCAPED_UNICODE) . "\n\n";
+                flush();
+            };
+            try {
+                $http = Http::withHeaders([
+                    'X-API-Key' => $apiKey,
+                    'Accept' => 'text/event-stream',
+                ])
+                    ->withOptions(['stream' => true])
+                    ->connectTimeout(30)
+                    ->timeout(180)
+                    ->asMultipart();
+                if ($image) {
+                    $http = $http->attach(
+                        'image',
+                        file_get_contents($image->getRealPath()),
+                        $image->getClientOriginalName(),
+                        ['Content-Type' => $image->getMimeType()]
+                    );
+                }
+                $response = $http->post(rtrim($apiUrl, '/') . '/agent/stream', [
+                    'request' => $validated['request'],
+                    'user_id' => (string) $user->user_id,
+                    'defer_image_upload' => 'true',
+                ]);
+                if (!$response->successful()) {
+                    Log::warning('Smart Assistant stream API error', [
+                        'status' => $response->status(), 'user_id' => $user->user_id,
+                    ]);
+                    $send(['type' => 'error', 'text' => 'تعذر معالجة الطلب بواسطة المساعد الذكي.']);
+                    $send(['type' => 'done']);
+                    return;
+                }
+                // قراءة البث من الوكيل حدثاً حدثاً وتمريره للمتصفح
+                $body = $response->toPsrResponse()->getBody();
+                $buffer = '';
+                while (!$body->eof()) {
+                    $buffer .= $body->read(1024);
+                    while (($pos = strpos($buffer, "\n\n")) !== false) {
+                        $raw = substr($buffer, 0, $pos);
+                        $buffer = substr($buffer, $pos + 2);
+                        if (!str_starts_with($raw, 'data: ')) {
+                            continue;
+                        }
+                        $event = json_decode(substr($raw, 6), true);
+                        if (!is_array($event) || !isset($event['type'])) {
+                            continue;
+                        }
+                        // عند الانتهاء نحفظ الصورة بالاسم الذي ولّده الوكيل
+                        // ولا نرسل أسماء الملفات للمتصفح
+                        if ($event['type'] === 'done') {
+                            if ($image) {
+                                $this->storeDeferredImages(
+                                    $image,
+                                    is_array($event['images'] ?? null) ? $event['images'] : [],
+                                    $user->user_id
+                                );
+                            }
+                            $send(['type' => 'done']);
+                            continue;
+                        }
+                        $send($event);
+                    }
+                }
+            } catch (\Throwable $e) {
+                Log::warning('Smart Assistant stream error', [
+                    'user_id' => $user->user_id, 'error' => $e->getMessage(),
+                ]);
+                $send(['type' => 'error', 'text' => 'تعذر الاتصال بالمساعد الذكي.']);
+                $send(['type' => 'done']);
+            }
+        }, 200, [
+            'Content-Type' => 'text/event-stream',
+            'Cache-Control' => 'no-cache',
+            'X-Accel-Buffering' => 'no',
+        ]);
+    }
+
     // حفظ الصورة المرفوعة في مجلد نوعها بالاسم الذي أرجعه المساعد
     // (نفس المجلدات المستخدمة في Api\ProductController::uploadProductImage)
 
