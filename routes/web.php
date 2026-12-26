@@ -22,7 +22,10 @@ use App\Http\Controllers\AdminNotificationController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\LegalController;
 use App\Http\Controllers\BackupRestoreController;
-
+use App\Http\Controllers\OrderDashboardController;
+use App\Http\Controllers\CustomerDashboardController;
+use App\Http\Controllers\MarketingDashboardController;
+use App\Http\Controllers\ProductDashboardController;
 use Illuminate\Http\Request;
 Route::middleware(['auth'])->group(function () {
 Route::get('/', function () {
@@ -159,8 +162,12 @@ Route::prefix('reports')->group(function () {
 
     // صفحة التقارير الجاهزة
     Route::get('/ready', [ReportController::class, 'ready'])->name('reports.ready');
-
-    // إنشاء تقرير
+    // داشبورد الطلبات والإيرادات، وداشبورد العملاء
+    Route::get('/dashboard', [OrderDashboardController::class, 'index'])->name('reports.dashboard')->middleware('check.permission:مدير المتجر');
+    Route::get('/customers', [CustomerDashboardController::class, 'index'])->name('reports.customers')->middleware('check.permission:مدير المتجر'); 
+    Route::get('/marketing', [MarketingDashboardController::class, 'index'])->name('reports.marketing')->middleware('check.permission:مدير المتجر');
+    Route::get('/products', [ProductDashboardController::class, 'index'])->name('reports.products')->middleware('check.permission:مدير المتجر');
+       // إنشاء تقرير
     Route::post('/generate', [ReportController::class, 'generate'])->name('report.generate');
 
     // حفظ تقرير
