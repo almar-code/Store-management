@@ -260,6 +260,7 @@ class SmartAssistantController extends Controller
     {
         $validated = $request->validate([
             'request' => 'required|string|max:5000',
+            'history' => 'nullable|string|max:30000',
             'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240',
         ]);
         $user = $request->user();
@@ -310,6 +311,7 @@ class SmartAssistantController extends Controller
                     'request' => $validated['request'],
                     'user_id' => (string) $user->user_id,
                     'defer_image_upload' => 'true',
+                    'history' => $validated['history'] ?? '[]',
                 ]);
                 if (!$response->successful()) {
                     Log::warning('Smart Assistant stream API error', [
