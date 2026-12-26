@@ -432,6 +432,26 @@ footer.footer {
                                         <div> <span class="bi bi-list-ul sub-icon"></span> قائمة التقارير</div>
                                     </a>
                                 </li>
+                                <li>
+    <a href="/reports/dashboard" class="{{ request()->is('reports/dashboard') ? 'active' : '' }}">
+        <div> <span class="bi bi-graph-up sub-icon"></span> داشبورد الطلبات</div>
+    </a>
+</li>
+<li>
+    <a href="/reports/customers" class="{{ request()->is('reports/customers') ? 'active' : '' }}">
+        <div> <span class="bi bi-people sub-icon"></span> داشبورد العملاء</div>
+    </a>
+</li>
+<li>
+    <a href="/reports/marketing" class="{{ request()->is('reports/marketing') ? 'active' : '' }}">
+        <div> <span class="bi bi-megaphone sub-icon"></span> داشبورد التسويق</div>
+    </a>
+</li>
+<li>
+    <a href="/reports/products" class="{{ request()->is('reports/products') ? 'active' : '' }}">
+        <div> <span class="bi bi-box-seam sub-icon"></span> داشبورد المنتجات</div>
+    </a>
+</li>
                             </ul>
                         </li>
                         

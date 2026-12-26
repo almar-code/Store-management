@@ -3445,3 +3445,52 @@ section,
         flex-direction: row-reverse;
     }
 }
+
+/* ================== SHIMMER ================== */
+/* هيكل وميض أثناء التحميل: shimmer مع شكل (text / line / bars / donut) */
+.shimmer {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(100deg, #e9ecf1 35%, #f7f8fa 50%, #e9ecf1 65%) 0 0 / 300% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+.shimmer-text {
+  width: 90px;
+  height: 1em;
+  margin: .25em 0;
+}
+
+.shimmer-line,
+.shimmer-bars,
+.shimmer-donut {
+  position: absolute;
+  inset: 0;
+}
+
+.shimmer-line {
+  clip-path: polygon(0 55%, 12% 35%, 25% 48%, 40% 20%, 55% 42%, 70% 12%, 85% 34%, 100% 22%, 100% 100%, 0 100%);
+}
+
+.shimmer-bars {
+  clip-path: polygon(4% 100%, 4% 10%, 20% 10%, 20% 100%, 29% 100%, 29% 45%, 45% 45%, 45% 100%, 54% 100%, 54% 65%, 70% 65%, 70% 100%, 79% 100%, 79% 30%, 95% 30%, 95% 100%);
+}
+
+.shimmer-donut {
+  -webkit-mask: radial-gradient(circle closest-side, transparent 64%, #000 65% 99%, transparent);
+  mask: radial-gradient(circle closest-side, transparent 64%, #000 65% 99%, transparent);
+}
+
+/* إخفاء المخطط الفارغ حتى تصل بياناته */
+canvas:has(+ .shimmer) {
+  visibility: hidden;
+}
+
+@keyframes shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -50% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer { animation: none; }
+}
