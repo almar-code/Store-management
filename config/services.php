@@ -70,6 +70,14 @@ return [
 'n8n' => [
     'reports_webhook' => env('N8N_REPORTS_WEBHOOK_URL'),
     'performance_webhook' => env('N8N_PERFORMANCE_WEBHOOK_URL'),
+    'instagram_webhook' => env('N8N_INSTAGRAM_WEBHOOK_URL'),
+],
+'smart_assistant' => [
+
+    'url' => env('AGENT_API_URL'),
+
+    'key' => env('AGENT_API_KEY'),
+
 ],
 
     

@@ -115,7 +115,7 @@ class VideoInteractionController extends Controller
                 $caption .= "تصفحوا متجرنا الآن للمزيد من التفاصيل والطلب! 🛍️";
 
                 $response = \Illuminate\Support\Facades\Http::timeout(5)->post(
-                    'https://almar33.app.n8n.cloud/webhook/Instagram-reel',
+                    config('services.n8n.instagram_webhook'),
                     [
                         'video_url' => $videoUrl,
                         'caption'   => $caption,

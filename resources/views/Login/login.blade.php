@@ -87,6 +87,21 @@
         history.go(1);
     };
 </script>
+@guest
+<script>
+    try {
+        for (let i = sessionStorage.length - 1; i >= 0; i--) {
+            const key = sessionStorage.key(i);
+
+            if (key && key.startsWith('nice.smart-assistant.history.')) {
+                sessionStorage.removeItem(key);
+            }
+        }
+    } catch (error) {
+        console.warn('تعذر مسح سجل المحادثات');
+    }
+</script>
+@endguest
 </body>
 
 </html>

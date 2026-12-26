@@ -479,6 +479,10 @@ footer.footer {
                 @if (!empty(\App\Services\AdminNotificationService::allowedTypes($userPrivileges ?? [])))
                     @include('Layouts.partials.notifications-bell')
                 @endif
+                {{-- زر المساعد الذكي --}}
+@if (!request()->is('smart-assistant'))
+    @include('Layouts.partials.smart-assistant')
+@endif
 
             </div>
         </header>
