@@ -1821,6 +1821,12 @@
         // حفظ الطلب قبل إرساله واستحداث محادثة في أول رسالة فقط.
         const executionEpoch = ++requestEpoch;
         const conversation = activeConversation() || createConversation(request);
+        // إرسال آخر رسائل المحادثة حتى يتذكر المساعد السياق
+        const history = conversation.messages
+            .filter(m => m && typeof m.text === 'string' && m.text.trim() && !m.error)
+            .slice(-8)
+            .map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', text: m.text.slice(0, 1500) }));
+        formData.append('history', JSON.stringify(history));
         const userMessage = { role: 'user', text: request, thumbnail: null, hadImage: !!image };
         conversation.messages.push(userMessage);
         conversation.pending = true;
