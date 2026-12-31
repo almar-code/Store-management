@@ -175,4 +175,12 @@ class StripeService
         ]
     );
 }
+
+    /**
+     * Delete the Stripe Customer with all saved cards.
+     */
+    public function deleteCustomer(string $stripeCustomerId)
+    {
+        return $this->stripe->customers->delete($stripeCustomerId);
+    }
 }
