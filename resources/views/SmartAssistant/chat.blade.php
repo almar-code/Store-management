@@ -1,7 +1,7 @@
 @extends('Layouts.master')
 
 @section('link')
-    <link rel="stylesheet" href="{{ asset('assets/css/smart-assistant.css') }}?v=20261231.2">
+    <link rel="stylesheet" href="{{ asset('assets/css/smart-assistant.css') }}?v=20261231.3">
 @endsection
 
 @section('content')
@@ -51,6 +51,8 @@
         <section class="sa-card sa-chat">
             <div class="sa-header">
                 <div class="sa-brand">
+                    {{-- الرجوع إلى الصفحة السابقة على الجوال فقط --}}
+                    <a href="{{ url('/') }}" class="sa-icon-btn sa-exit-btn" id="saExit" title="رجوع" aria-label="الرجوع إلى الصفحة السابقة"><i class="bi bi-arrow-right" aria-hidden="true"></i></a>
                     <div class="sa-logo"><i class="bi bi-robot" aria-hidden="true"></i></div>
                     <div>
                         <h5>Nice AI Assistant</h5>
@@ -59,7 +61,7 @@
                 </div>
                 <div class="sa-actions">
                     <button type="button" class="sa-icon-btn" id="saClear" title="محادثة جديدة" aria-label="محادثة جديدة"><i class="bi bi-plus-lg"></i></button>
-                    <button type="button" class="sa-icon-btn" id="saMenuButton" title="خيارات المساعد" aria-label="خيارات المساعد" aria-expanded="false" aria-controls="saMenu"><i class="bi bi-three-dots-vertical"></i></button>
+                    <button type="button" class="sa-icon-btn" id="saMenuButton" title="خيارات المساعد" aria-label="خيارات المساعد" aria-expanded="false" aria-controls="saMenu"><i class="bi bi-three-dots-vertical sa-menu-icon-desktop" aria-hidden="true"></i><i class="bi bi-list sa-menu-icon-mobile" aria-hidden="true"></i></button>
                 </div>
             </div>
 
@@ -231,5 +233,5 @@
 @endsection
 
 @section('jsfile')
-    <script src="{{ asset('assets/js/smart-assistant.js') }}?v=20261231.2"></script>
+    <script src="{{ asset('assets/js/smart-assistant.js') }}?v=20261231.3"></script>
 @endsection

@@ -28,15 +28,19 @@
     let desktopPlanOpen = true;
     let layoutFrame = 0;
 
+
     // ==========================================
     // ضبط ارتفاع المحادثة ولوحة المفاتيح
     // ==========================================
 
     function isNearBottom() {
+
         return messages.scrollHeight -
             messages.scrollTop -
             messages.clientHeight <= 40;
+
     }
+
 
     function syncLayoutHeight() {
 
@@ -61,19 +65,9 @@
                 isNearBottom() ||
                 document.activeElement === requestInput;
 
-            const viewportTop = viewport?.offsetTop || 0;
-            const viewportBottom = viewportTop + viewportHeight;
+            const top = viewport?.offsetTop || 0;
 
-            const header = document.getElementById('header');
-
-            const headerBottom =
-                header?.getBoundingClientRect().bottom || 0;
-
-            const top = Math.max(viewportTop, headerBottom);
-
-            const available = Math.max(
-                0, viewportBottom - top
-            );
+            const available = Math.max(0, viewportHeight);
 
             container.style.setProperty(
                 '--sa-visible-top', top + 'px'
@@ -88,19 +82,27 @@
             );
 
             if (followBottom) {
+
                 scrollBottom();
+
             } else {
+
                 requestAnimationFrame(updateScrollState);
+
             }
 
             return;
         }
 
+        // المحافظة على تصميم الكمبيوتر
+
         container.style.removeProperty('--sa-visible-top');
         container.style.removeProperty('--sa-visible-height');
+
         container.classList.remove('sa-compact-viewport');
 
         const footer = document.querySelector('footer.footer');
+
         const rect = container.getBoundingClientRect();
 
         const padding =
@@ -118,43 +120,226 @@
         );
 
         if (!menu.hidden) positionMenu();
+
     }
+
 
     function scheduleLayoutHeight() {
 
         if (layoutFrame) return;
 
         layoutFrame = requestAnimationFrame(() => {
+
             layoutFrame = 0;
+
             syncLayoutHeight();
+
         });
+
     }
 
+
     // ==========================================
-    // قائمة الخيارات وخطة التنفيذ
+    // الرجوع إلى الصفحة السابقة على الجوال
     // ==========================================
+
+    const exitLink = document.getElementById('saExit');
+
+
+    function validReturnUrl(raw) {
+
+        if (!raw) return null;
+
+        try {
+
+            const url = new URL(raw, window.location.href);
+
+            const currentPath =
+                window.location.pathname.replace(/\/+$/, '');
+
+            const targetPath =
+                url.pathname.replace(/\/+$/, '');
+
+            if (
+
+                url.origin !== window.location.origin ||
+
+                targetPath === currentPath ||
+
+                targetPath.startsWith(currentPath + '/') ||
+
+                /(?:^|\/)(?:login|logout)(?:\/|$)/i.test(targetPath)
+
+            ) return null;
+
+            return url.href;
+
+        } catch {
+
+            return null;
+
+        }
+
+    }
+
+
+    const entryState = window.history.state;
+
+    const savedReturn = validReturnUrl(
+        entryState?.niceAssistantReturnUrl
+    );
+
+    const referrer = validReturnUrl(document.referrer);
+
+    const returnUrl = savedReturn || referrer;
+
+    const returnViaHistory = savedReturn
+
+        ? Boolean(entryState.niceAssistantReturnViaHistory)
+
+        : Boolean(referrer && window.history.length > 1);
+
+
+    function rememberChatReturn() {
+
+        if (!mobile.matches || !exitLink) return;
+
+        if (!returnUrl) return;
+
+        exitLink.href = returnUrl;
+
+        try {
+
+            window.history.replaceState({
+
+                ...window.history.state,
+
+                niceAssistantReturnUrl: returnUrl,
+
+                niceAssistantReturnViaHistory: returnViaHistory
+
+            }, '', window.location.href);
+
+        } catch {
+
+            // يبقى رابط الرجوع صالحاً
+
+        }
+
+    }
+
+    rememberChatReturn();
+
+
+    exitLink?.addEventListener('click', event => {
+
+        if (
+
+            !mobile.matches ||
+            event.button !== 0 ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey
+
+        ) return;
+
+        event.preventDefault();
+
+        let canGoBack = window.history.length > 1;
+
+        if (
+            window.navigation?.entries &&
+            window.navigation.currentEntry
+        ) {
+
+            const previous = window.navigation.entries()
+                [window.navigation.currentEntry.index - 1];
+
+            canGoBack = Boolean(
+                previous &&
+                validReturnUrl(previous.url) === returnUrl
+            );
+
+        }
+
+        if (
+
+            returnViaHistory &&
+            canGoBack &&
+            !window.history.state?.niceStoreImageViewer
+
+        ) {
+
+            window.history.back();
+
+        } else {
+
+            window.location.replace(exitLink.href);
+
+        }
+
+    });
+
+
+    // ==========================================
+    // التحكم بالقائمة الجانبية Drawer
+    // ==========================================
+
+    const chatPanel = layout.querySelector('.sa-chat');
+
+
+    function syncMobileDrawer() {
+
+        const open = mobile.matches && !menu.hidden;
+
+        if (chatPanel) chatPanel.inert = open;
+
+        if (open) {
+
+            menu.setAttribute('role', 'dialog');
+            menu.setAttribute('aria-modal', 'true');
+
+        } else {
+
+            menu.removeAttribute('role');
+            menu.removeAttribute('aria-modal');
+
+        }
+
+    }
+
 
     function positionMenu() {
 
         const bounds = layout.getBoundingClientRect();
+
         const trigger = menuButton.getBoundingClientRect();
+
         const width = menu.offsetWidth;
 
         menu.style.left = Math.max(
+
             12,
+
             Math.min(
                 trigger.left - bounds.left,
                 bounds.width - width - 12
             )
+
         ) + 'px';
 
         menu.style.top =
             (trigger.bottom - bounds.top + 10) + 'px';
+
     }
+
 
     function closeMenu(restoreFocus = false) {
 
         menu.hidden = true;
+
+        syncMobileDrawer();
 
         menuButton.setAttribute('aria-expanded', 'false');
 
@@ -162,7 +347,9 @@
             !layout.classList.contains('sa-mobile-plan');
 
         if (restoreFocus) menuButton.focus();
+
     }
+
 
     function closeMobilePlan(restoreFocus = false) {
 
@@ -171,100 +358,156 @@
         overlay.hidden = menu.hidden;
 
         if (restoreFocus) menuButton.focus();
+
     }
+
 
     function syncPlan() {
 
         layout.classList.toggle(
+
             'sa-plan-closed',
+
             !desktopPlanOpen && !mobile.matches
+
         );
 
         const open = mobile.matches
+
             ? layout.classList.contains('sa-mobile-plan')
+
             : desktopPlanOpen;
 
         menuPlan.setAttribute('aria-expanded', String(open));
 
         sidebar.setAttribute('aria-hidden', String(!open));
+
     }
+
 
     menuButton.addEventListener('click', () => {
 
         if (!menu.hidden) {
+
             closeMenu(true);
+
             return;
+
         }
 
         closeMobilePlan();
+
         syncPlan();
 
         menu.hidden = false;
+
         overlay.hidden = false;
 
         menuButton.setAttribute('aria-expanded', 'true');
 
         if (!mobile.matches) {
+
             positionMenu();
+
         } else {
+
+            requestInput.blur();
+
             menu.style.removeProperty('left');
+
             menu.style.removeProperty('top');
+
+            document.getElementById('saHistory').open = true;
+
         }
 
+        syncMobileDrawer();
+
         document.getElementById('saMenuClose').focus();
+
     });
+
 
     document.getElementById('saMenuClose')
         .addEventListener('click', () => closeMenu(true));
+
 
     menuPlan.addEventListener('click', () => {
 
         closeMenu();
 
         if (mobile.matches) {
+
             layout.classList.add('sa-mobile-plan');
+
             overlay.hidden = false;
+
         } else {
+
             desktopPlanOpen = true;
+
         }
 
         syncPlan();
 
         document.getElementById('saPlanClose').focus();
+
     });
+
 
     document.getElementById('saPlanClose')
         .addEventListener('click', () => {
 
             if (mobile.matches) {
+
                 closeMobilePlan(true);
+
             } else {
+
                 desktopPlanOpen = false;
+
                 menuButton.focus();
+
             }
 
             syncPlan();
+
         });
 
+
     overlay.addEventListener('click', () => {
+
         closeMenu(true);
+
         closeMobilePlan();
+
         syncPlan();
+
     });
+
 
     document.addEventListener('keydown', event => {
 
         if (event.key !== 'Escape') return;
 
         if (!menu.hidden) {
+
             closeMenu(true);
+
         } else if (
+
             layout.classList.contains('sa-mobile-plan')
+
         ) {
+
             closeMobilePlan(true);
+
             syncPlan();
+
         }
+
     });
+
 
     // ==========================================
     // تصفية الطلبات المقترحة
@@ -280,51 +523,85 @@
             .forEach(button => {
 
                 button.setAttribute(
+
                     'aria-pressed',
+
                     String(button === filter)
+
                 );
+
             });
 
         menu.querySelectorAll('.sa-prompt')
             .forEach(button => {
 
                 button.hidden =
+
                     filter.dataset.filter !== 'all' &&
+
                     button.dataset.category !== filter.dataset.filter;
+
             });
+
     });
+
+
+    // ==========================================
+    // مراقبة حجم الشاشة ولوحة المفاتيح
+    // ==========================================
 
     function onViewportChange() {
 
+        rememberChatReturn();
+
         closeMenu();
+
         closeMobilePlan();
+
         syncPlan();
+
         syncLayoutHeight();
+
     }
+
 
     mobile.addEventListener('change', onViewportChange);
 
     window.addEventListener('resize', scheduleLayoutHeight);
+
     window.addEventListener('pageshow', scheduleLayoutHeight);
+
 
     window.visualViewport?.addEventListener(
         'resize',
         scheduleLayoutHeight
     );
 
+
     window.visualViewport?.addEventListener('scroll', () => {
+
         if (mobile.matches) scheduleLayoutHeight();
+
     });
+
 
     requestInput.addEventListener('focus', () => {
+
         if (!mobile.matches) return;
+
         scrollBottom();
+
         scheduleLayoutHeight();
+
     });
 
+
     requestInput.addEventListener('blur', () => {
+
         if (mobile.matches) scheduleLayoutHeight();
+
     });
+
 
     if ('ResizeObserver' in window) {
 
@@ -332,32 +609,46 @@
             new ResizeObserver(scheduleLayoutHeight);
 
         const footer = document.querySelector('footer.footer');
+
         const header = document.getElementById('header');
 
         if (footer) pageObserver.observe(footer);
+
         if (header) pageObserver.observe(header);
+
     }
 
+
     syncPlan();
+
     syncLayoutHeight();
+
     scheduleLayoutHeight();
 
+
     const welcomeTemplate = messages.innerHTML;
+
     const emptyPlanTemplate = planContainer.innerHTML;
 
     let selectedImage = null;
+
     let previewUrl = null;
+
     let isLoading = false;
+
     let requestEpoch = 0;
 
     const messageImageUrls = new Set();
+
 
     // ==========================================
     // سجل المحادثات داخل SessionStorage
     // ==========================================
 
     const historyList = document.getElementById('saHistoryList');
+
     const historyCount = document.getElementById('saHistoryCount');
+
     const storageWarning = document.getElementById('saStorageWarning');
 
     const storagePrefix = 'nice.smart-assistant.history.';
@@ -365,20 +656,30 @@
     const storageKey =
         storagePrefix + container.dataset.historyScope;
 
+
     function emptyHistory() {
 
         return {
+
             version: 1,
+
             activeId: null,
+
             conversations: []
+
         };
+
     }
+
 
     function showStorageWarning(text = '') {
 
         storageWarning.textContent = text;
+
         storageWarning.hidden = !text;
+
     }
+
 
     function loadHistory() {
 
@@ -389,12 +690,17 @@
                 const key = sessionStorage.key(i);
 
                 if (
+
                     key &&
                     key.startsWith(storagePrefix) &&
                     key !== storageKey
+
                 ) {
+
                     sessionStorage.removeItem(key);
+
                 }
+
             }
 
             const raw = sessionStorage.getItem(storageKey);
@@ -404,26 +710,39 @@
             const data = JSON.parse(raw);
 
             if (
+
                 !data ||
                 data.version !== 1 ||
                 !Array.isArray(data.conversations)
+
             ) {
+
                 throw new Error('Invalid conversation history');
+
             }
 
             data.conversations = data.conversations.filter(
+
                 item =>
+
                     item &&
+
                     typeof item.id === 'string' &&
+
                     Array.isArray(item.messages)
+
             );
 
             if (
+
                 !data.conversations.some(
                     item => item.id === data.activeId
                 )
+
             ) {
+
                 data.activeId = null;
+
             }
 
             return data;
@@ -435,18 +754,25 @@
             );
 
             return emptyHistory();
+
         }
+
     }
 
+
     let historyState = loadHistory();
+
 
     function persistHistory() {
 
         try {
 
             sessionStorage.setItem(
+
                 storageKey,
+
                 JSON.stringify(historyState)
+
             );
 
             showStorageWarning();
@@ -460,26 +786,41 @@
             );
 
             return false;
+
         }
+
     }
+
 
     function activeConversation() {
 
         return historyState.conversations.find(
+
             item => item.id === historyState.activeId
+
         ) || null;
+
     }
+
+
+    // ==========================================
+    // إنشاء محادثة جديدة
+    // ==========================================
 
     function createConversation(firstMessage) {
 
         const now = new Date().toISOString();
 
         const title = Array.from(
+
             firstMessage.replace(/\s+/g, ' ').trim()
+
         ).slice(0, 55).join('');
 
         const id =
+
             typeof crypto !== 'undefined' &&
+
             typeof crypto.randomUUID === 'function'
 
                 ? crypto.randomUUID()
@@ -491,25 +832,37 @@
         const conversation = {
 
             id,
+
             title: title || 'محادثة جديدة',
+
             createdAt: now,
+
             updatedAt: now,
+
             messages: [],
+
             planning: null,
 
             status: {
+
                 text: 'بانتظار إرسال طلب',
+
                 state: ''
+
             },
 
             pending: false
+
         };
 
         historyState.conversations.unshift(conversation);
+
         historyState.activeId = conversation.id;
 
         return conversation;
+
     }
+
 
     function updateConversation(conversation) {
 
@@ -517,22 +870,34 @@
             new Date().toISOString();
 
         persistHistory();
+
         renderHistory();
+
     }
+
 
     function formatHistoryDate(value) {
 
         const date = new Date(value);
 
         return Number.isNaN(date.getTime())
+
             ? ''
+
             : date.toLocaleString('ar', {
+
                 month: 'short',
+
                 day: 'numeric',
+
                 hour: '2-digit',
+
                 minute: '2-digit'
+
             });
+
     }
+
 
     function historyAction(
         icon,
@@ -544,21 +909,29 @@
         const btn = document.createElement('button');
 
         btn.type = 'button';
+
         btn.className = 'sa-history-action ' + extraClass;
+
         btn.title = label;
+
         btn.setAttribute('aria-label', label);
+
         btn.disabled = isLoading;
 
         const i = document.createElement('i');
 
         i.className = 'bi ' + icon;
+
         i.setAttribute('aria-hidden', 'true');
 
         btn.appendChild(i);
+
         btn.addEventListener('click', action);
 
         return btn;
+
     }
+
 
     // ==========================================
     // نوافذ تعديل وحذف المحادثات
@@ -567,8 +940,11 @@
     async function historyDialog(options, danger = false) {
 
         if (
+
             !window.Swal ||
+
             typeof window.Swal.fire !== 'function'
+
         ) {
 
             showStorageWarning(
@@ -576,37 +952,55 @@
             );
 
             return { isConfirmed: false };
+
         }
 
         return window.Swal.fire({
 
             width: 420,
+
             padding: '22px',
+
             background: '#ffffff',
+
             heightAuto: false,
+
             showCancelButton: true,
+
             cancelButtonText: 'إلغاء',
+
             buttonsStyling: false,
+
             reverseButtons: true,
 
             customClass: {
 
                 popup: 'sa-swal-popup',
+
                 title: 'sa-swal-title',
+
                 htmlContainer: 'sa-swal-text',
+
                 input: 'sa-swal-input',
 
                 confirmButton: danger
+
                     ? 'sa-swal-confirm sa-swal-danger'
+
                     : 'sa-swal-confirm',
 
                 cancelButton: 'sa-swal-cancel',
+
                 validationMessage: 'sa-swal-validation'
+
             },
 
             ...options
+
         });
+
     }
+
 
     // ==========================================
     // عرض المحادثات السابقة
@@ -618,12 +1012,16 @@
 
         const chats = [...historyState.conversations]
             .sort((a, b) =>
+
                 String(b.updatedAt || '')
                     .localeCompare(String(a.updatedAt || ''))
+
             );
 
         historyCount.textContent = chats.length
+
             ? '(' + chats.length + ')'
+
             : '';
 
         if (!chats.length) {
@@ -631,11 +1029,13 @@
             const empty = document.createElement('div');
 
             empty.className = 'sa-history-empty';
+
             empty.textContent = 'لا توجد محادثات سابقة.';
 
             historyList.appendChild(empty);
 
             return;
+
         }
 
         for (const chat of chats) {
@@ -643,19 +1043,27 @@
             const row = document.createElement('div');
 
             row.className = 'sa-history-row' +
+
                 (chat.id === historyState.activeId ? ' active' : '');
 
             const open = document.createElement('button');
 
             open.type = 'button';
+
             open.className = 'sa-history-open';
+
             open.disabled = isLoading;
 
             open.setAttribute(
+
                 'aria-current',
+
                 chat.id === historyState.activeId
+
                     ? 'true'
+
                     : 'false'
+
             );
 
             const icon = document.createElement('i');
@@ -669,16 +1077,23 @@
             const title = document.createElement('span');
 
             title.className = 'sa-history-title';
+
             title.textContent = chat.title || 'محادثة';
+
             title.title = title.textContent;
 
             const time = document.createElement('small');
 
             time.className = 'sa-history-time';
+
             time.textContent = formatHistoryDate(chat.updatedAt);
 
             label.append(title, time);
+
             open.append(icon, label);
+
+
+            // فتح المحادثة
 
             open.addEventListener('click', () => {
 
@@ -687,16 +1102,22 @@
                 historyState.activeId = chat.id;
 
                 persistHistory();
+
                 restoreConversation();
+
                 closeMenu();
+
                 requestInput.focus();
+
             });
+
 
             // إعادة تسمية المحادثة
 
             const rename = historyAction(
 
                 'bi-pencil',
+
                 'إعادة تسمية المحادثة',
 
                 async () => {
@@ -706,28 +1127,43 @@
                     const result = await historyDialog({
 
                         title: 'تعديل اسم المحادثة',
+
                         input: 'text',
+
                         inputValue: chat.title || '',
+
                         inputPlaceholder: 'اكتب اسم المحادثة',
 
                         inputAttributes: {
+
                             maxlength: '100',
+
                             dir: 'rtl',
+
                             'aria-label': 'اسم المحادثة'
+
                         },
 
                         inputValidator: value =>
+
                             !value.trim()
+
                                 ? 'يرجى كتابة اسم المحادثة.'
+
                                 : undefined,
 
                         confirmButtonText: 'حفظ'
+
                     });
 
                     if (
+
                         !result.isConfirmed ||
+
                         isLoading ||
+
                         !historyState.conversations.includes(chat)
+
                     ) return;
 
                     const name =
@@ -739,14 +1175,18 @@
                         Array.from(name).slice(0, 100).join('');
 
                     updateConversation(chat);
+
                 }
+
             );
+
 
             // حذف المحادثة
 
             const remove = historyAction(
 
                 'bi-trash',
+
                 'حذف المحادثة',
 
                 async () => {
@@ -760,21 +1200,30 @@
                         text: 'سيتم حذف هذه المحادثة من سجل المتصفح فقط، دون حذف أي بيانات من المتجر.',
 
                         icon: 'warning',
+
                         iconColor: '#cb3945',
+
                         confirmButtonText: 'حذف',
+
                         focusCancel: true
 
                     }, true);
 
                     if (
+
                         !result.isConfirmed ||
+
                         isLoading ||
+
                         !historyState.conversations.includes(chat)
+
                     ) return;
 
                     historyState.conversations =
                         historyState.conversations.filter(
+
                             item => item.id !== chat.id
+
                         );
 
                     if (historyState.activeId === chat.id) {
@@ -782,46 +1231,65 @@
                         historyState.activeId = null;
 
                         restoreConversation();
+
                     }
 
                     persistHistory();
+
                     renderHistory();
 
                 },
 
                 'delete'
+
             );
 
             row.append(open, rename, remove);
 
             historyList.appendChild(row);
+
         }
+
     }
 
+
     // ==========================================
-    // استعادة المحادثات
+    // تحرير روابط الصور
     // ==========================================
 
     function releaseMessageImages() {
 
         messageImageUrls.forEach(
+
             url => URL.revokeObjectURL(url)
+
         );
 
         messageImageUrls.clear();
+
     }
+
+
+    // ==========================================
+    // استعادة المحادثات
+    // ==========================================
 
     function restoreConversation() {
 
         releaseMessageImages();
 
         messages.innerHTML = welcomeTemplate;
+
         planContainer.innerHTML = emptyPlanTemplate;
+
         requestInput.value = '';
 
         removeImage();
+
         resizeTextarea();
+
         updateSendButton();
+
         setStatus('بانتظار إرسال طلب');
 
         const chat = activeConversation();
@@ -831,9 +1299,13 @@
             for (const item of chat.messages) {
 
                 if (
+
                     !item ||
+
                     !['user', 'bot'].includes(item.role) ||
+
                     typeof item.text !== 'string'
+
                 ) continue;
 
                 const thumbnail =
@@ -844,13 +1316,19 @@
                         .test(item.thumbnail)
 
                         ? item.thumbnail
+
                         : null;
 
                 const message = addMessage(
+
                     item.role,
+
                     item.text,
+
                     thumbnail,
+
                     !!item.error
+
                 );
 
                 if (item.hadImage && !thumbnail) {
@@ -866,7 +1344,9 @@
 
                     message.querySelector('.sa-bubble')
                         .prepend(unavailable);
+
                 }
+
             }
 
             if (chat.pending) {
@@ -874,8 +1354,11 @@
                 chat.pending = false;
 
                 chat.status = {
+
                     text: 'النتيجة غير مؤكدة',
+
                     state: 'error'
+
                 };
 
                 const warning = {
@@ -885,6 +1368,7 @@
                     text: 'غادرت الصفحة قبل استلام النتيجة. قد تكون العملية نُفذت؛ تحقق منها في المتجر قبل إعادة إرسال الطلب.',
 
                     error: true
+
                 };
 
                 chat.messages.push(warning);
@@ -892,31 +1376,44 @@
                 addMessage('bot', warning.text, null, true);
 
                 persistHistory();
+
             }
 
             if (Array.isArray(chat.planning)) {
+
                 renderPlan(chat.planning);
+
             }
 
             if (
+
                 chat.status &&
+
                 typeof chat.status.text === 'string'
+
             ) {
 
                 const state =
+
                     ['loading', 'done', 'error']
                         .includes(chat.status.state)
 
                         ? chat.status.state
+
                         : '';
 
                 setStatus(chat.status.text, state);
+
             }
+
         }
 
         renderHistory();
+
         scrollBottom();
+
     }
+
 
     // ==========================================
     // حفظ نسخة مصغرة من الصورة في السجل
@@ -929,9 +1426,11 @@
         return new Promise(resolve => {
 
             const url = URL.createObjectURL(file);
+
             const img = new Image();
 
             let finished = false;
+
 
             function finish(result) {
 
@@ -940,15 +1439,22 @@
                 finished = true;
 
                 clearTimeout(timer);
+
                 URL.revokeObjectURL(url);
 
                 resolve(result);
+
             }
 
+
             const timer = setTimeout(
+
                 () => finish(null),
+
                 2000
+
             );
+
 
             img.onload = () => {
 
@@ -957,11 +1463,14 @@
                 try {
 
                     const ratio = Math.min(
+
                         1,
+
                         360 / Math.max(
                             img.naturalWidth,
                             img.naturalHeight
                         )
+
                     );
 
                     const canvas =
@@ -995,20 +1504,31 @@
                         canvas.toDataURL('image/jpeg', 0.65);
 
                     finish(
+
                         data.startsWith('data:image/jpeg;base64,')
+
                             ? data
+
                             : null
+
                     );
 
                 } catch (error) {
+
                     finish(null);
+
                 }
+
             };
 
             img.onerror = () => finish(null);
+
             img.src = url;
+
         });
+
     }
+
 
     // ==========================================
     // التمرير إلى آخر المحادثة
@@ -1017,39 +1537,60 @@
     function scrollBottom(smooth = false) {
 
         messages.scrollTo({
+
             top: messages.scrollHeight,
+
             behavior: smooth ? 'smooth' : 'auto'
+
         });
 
         requestAnimationFrame(updateScrollState);
+
     }
+
 
     function updateScrollState() {
 
         const distanceFromBottom =
+
             messages.scrollHeight -
+
             messages.scrollTop -
+
             messages.clientHeight;
 
         const isAwayFromBottom = distanceFromBottom > 30;
 
         note.classList.toggle(
+
             'is-hidden',
+
             isAwayFromBottom
+
         );
 
         scrollBottomButton.hidden = !isAwayFromBottom;
+
     }
 
+
     messages.addEventListener(
+
         'scroll',
+
         updateScrollState,
+
         { passive: true }
+
     );
 
+
     scrollBottomButton.addEventListener('click', function () {
+
         scrollBottom(true);
+
     });
+
 
     // ==========================================
     // تغيير ارتفاع حقل الكتابة
@@ -1063,30 +1604,47 @@
         requestInput.style.height = 'auto';
 
         const height = Math.min(
+
             Math.max(requestInput.scrollHeight, 40),
+
             150
+
         );
 
         requestInput.style.height = height + 'px';
 
         if (followBottom) {
+
             scrollBottom();
+
         } else {
+
             requestAnimationFrame(updateScrollState);
+
         }
+
     }
+
 
     function updateSendButton() {
 
         sendButton.disabled =
+
             isLoading ||
+
             !requestInput.value.trim();
+
     }
 
+
     requestInput.addEventListener('input', function () {
+
         resizeTextarea();
+
         updateSendButton();
+
     });
+
 
     // ==========================================
     // تغيير حالة الطلب
@@ -1095,25 +1653,35 @@
     function setStatus(text, state = '') {
 
         statusText.textContent = text;
+
         statusDot.className = 'sa-dot';
 
         if (state) {
+
             statusDot.classList.add(state);
+
         }
+
     }
+
 
     function setLoading(value) {
 
         isLoading = value;
 
         clearButton.disabled = value;
+
         attachButton.disabled = value;
+
         removeImageButton.disabled = value;
+
         requestInput.readOnly = value;
 
         menu.querySelectorAll('.sa-prompt')
             .forEach(button => {
+
                 button.disabled = value;
+
             });
 
         renderHistory();
@@ -1127,9 +1695,13 @@
         updateSendButton();
 
         if (!value) {
+
             resizeTextarea();
+
         }
+
     }
+
 
     // ==========================================
     // عارض الصور الكامل وزر الرجوع
@@ -1138,10 +1710,15 @@
     const imageViewerHistoryKey = 'niceStoreImageViewer';
 
     let imageViewer = null;
+
     let imageViewerEntry = null;
+
     let imageViewerBackPending = false;
+
     let imageViewerReturnFocus = null;
+
     let lastImageViewer = null;
+
 
     function getImageViewer() {
 
@@ -1157,7 +1734,6 @@
         );
 
         dialog.innerHTML = `
-
             <button type="button"
                     class="sa-image-viewer-close"
                     aria-label="رجوع إلى المحادثة">
@@ -1176,7 +1752,6 @@
                      alt="الصورة المرفقة كاملة">
 
             </div>
-
         `;
 
         document.body.appendChild(dialog);
@@ -1193,70 +1768,101 @@
             '.sa-image-viewer-stage'
         );
 
+
         close.addEventListener(
             'click',
             closeImageViewer
         );
+
 
         dialog.addEventListener('cancel', event => {
 
             event.preventDefault();
 
             closeImageViewer();
+
         });
 
-        // الإغلاق بالنقر على الخلفية في الكمبيوتر
+
+        // إغلاق الصورة بالنقر على الخلفية في الكمبيوتر
 
         dialog.addEventListener('click', event => {
 
             if (mobile.matches) return;
 
             if (
+
                 event.target === dialog ||
+
                 event.target === stage
+
             ) {
 
                 closeImageViewer();
 
             } else if (
+
                 event.target === photo &&
+
                 photo.naturalWidth &&
+
                 photo.naturalHeight
+
             ) {
 
                 const rect = photo.getBoundingClientRect();
 
                 const scale = Math.min(
+
                     rect.width / photo.naturalWidth,
+
                     rect.height / photo.naturalHeight
+
                 );
 
                 const left = rect.left +
+
                     (rect.width - photo.naturalWidth * scale) / 2;
 
                 const top = rect.top +
+
                     (rect.height - photo.naturalHeight * scale) / 2;
 
                 if (
+
                     event.clientX < left ||
+
                     event.clientX > left + photo.naturalWidth * scale ||
+
                     event.clientY < top ||
+
                     event.clientY > top + photo.naturalHeight * scale
+
                 ) {
 
                     closeImageViewer();
+
                 }
+
             }
+
         });
 
+
         imageViewer = {
+
             dialog,
+
             photo,
+
             close
+
         };
 
         return imageViewer;
+
     }
+
 
     function showImageViewer(record) {
 
@@ -1267,7 +1873,9 @@
         // إخفاء لوحة المفاتيح عند عرض الصورة
 
         if (document.activeElement === requestInput) {
+
             requestInput.blur();
+
         }
 
         imageViewerReturnFocus = record.trigger;
@@ -1277,26 +1885,36 @@
         viewer.dialog.showModal();
 
         viewer.close.focus({
+
             preventScroll: true
+
         });
+
     }
+
 
     function openImageViewer(url, trigger) {
 
         if (
+
             imageViewerBackPending ||
+
             imageViewer?.dialog.open
+
         ) return;
 
         const record = {
 
             token:
+
                 Date.now().toString(36) +
+
                 Math.random().toString(36).slice(2),
 
             url,
 
             trigger
+
         };
 
         showImageViewer(record);
@@ -1305,19 +1923,26 @@
 
         try {
 
-            // زر رجوع الهاتف يغلق الصورة بدلاً من مغادرة الصفحة
+            // زر الرجوع في الهاتف يغلق الصورة
 
             const state = Object.assign(
+
                 {},
+
                 window.history.state || {}
+
             );
 
             state[imageViewerHistoryKey] = record.token;
 
             window.history.pushState(
+
                 state,
+
                 '',
+
                 window.location.href
+
             );
 
             imageViewerEntry = record.token;
@@ -1325,8 +1950,11 @@
         } catch (error) {
 
             imageViewerEntry = null;
+
         }
+
     }
+
 
     function hideImageViewer(restoreFocus = true) {
 
@@ -1345,10 +1973,15 @@
         if (restoreFocus && trigger?.isConnected) {
 
             trigger.focus({
+
                 preventScroll: true
+
             });
+
         }
+
     }
+
 
     function closeImageViewer() {
 
@@ -1368,10 +2001,11 @@
             imageViewerBackPending = true;
 
             window.history.back();
+
         }
+
     }
 
-    // عند استخدام زر الرجوع الخاص بالهاتف
 
     window.addEventListener('popstate', event => {
 
@@ -1383,7 +2017,9 @@
         if (imageViewer?.dialog.open) {
 
             if (token !== imageViewerEntry) {
+
                 hideImageViewer();
+
             }
 
         } else if (
@@ -1399,8 +2035,11 @@
             showImageViewer(lastImageViewer);
 
             imageViewerEntry = token;
+
         }
+
     });
+
 
     window.addEventListener('pagehide', () => {
 
@@ -1409,7 +2048,9 @@
         imageViewerBackPending = false;
 
         lastImageViewer = null;
+
     });
+
 
     // ==========================================
     // إضافة رسالة إلى المحادثة
@@ -1443,8 +2084,11 @@
         bubble.className = 'sa-bubble';
 
         if (error) {
+
             bubble.classList.add('sa-error');
+
         }
+
 
         // ==========================================
         // عرض الصورة داخل الرسالة
@@ -1479,11 +2123,13 @@
             if (typeof image !== 'string') {
 
                 messageImageUrls.add(imageUrl);
+
             }
 
             img.alt = 'الصورة المرفقة';
 
             img.className = 'sa-message-image';
+
 
             img.addEventListener('load', function () {
 
@@ -1492,14 +2138,21 @@
                 if (img.naturalWidth && img.naturalHeight) {
 
                     const previewRatio = Math.max(
+
                         2 / 3,
+
                         img.naturalWidth / img.naturalHeight
+
                     );
 
                     bubble.style.setProperty(
+
                         '--sa-image-preview-ratio',
+
                         String(previewRatio)
+
                     );
+
                 }
 
                 const distance =
@@ -1511,24 +2164,33 @@
                     messages.clientHeight;
 
                 if (
+
                     distance <= Math.max(
                         40,
                         img.offsetHeight + 40
                     )
+
                 ) {
+
                     scrollBottom();
+
                 }
 
             }, { once: true });
+
 
             // فتح عارض الصور عند الضغط على الصورة
 
             imageButton.addEventListener('click', () => {
 
                 openImageViewer(
+
                     imageUrl,
+
                     imageButton
+
                 );
+
             });
 
             img.src = imageUrl;
@@ -1536,7 +2198,9 @@
             imageButton.appendChild(img);
 
             bubble.appendChild(imageButton);
+
         }
+
 
         // عرض النص أسفل الصورة
 
@@ -1557,7 +2221,9 @@
         scrollBottom();
 
         return message;
+
     }
+
 
     // ==========================================
     // مؤشر كتابة المساعد
@@ -1574,8 +2240,11 @@
         bubble.classList.add('sa-typing-bubble');
 
         bubble.setAttribute(
+
             'aria-label',
+
             'المساعد يكتب الرد'
+
         );
 
         bubble.innerHTML =
@@ -1584,7 +2253,9 @@
         scrollBottom();
 
         return message;
+
     }
+
 
     // ==========================================
     // عرض خطة التنفيذ
@@ -1606,6 +2277,7 @@
             planContainer.appendChild(empty);
 
             return;
+
         }
 
         steps.forEach((step, index) => {
@@ -1631,8 +2303,11 @@
             item.appendChild(text);
 
             planContainer.appendChild(item);
+
         });
+
     }
+
 
     // ==========================================
     // فتح اختيار الصور
@@ -1641,9 +2316,13 @@
     attachButton.addEventListener('click', function () {
 
         if (!isLoading) {
+
             imageInput.click();
+
         }
+
     });
+
 
     imageInput.addEventListener('change', function () {
 
@@ -1652,9 +2331,13 @@
         if (!file || isLoading) return;
 
         const allowedTypes = [
+
             'image/jpeg',
+
             'image/png',
+
             'image/webp'
+
         ];
 
         if (!allowedTypes.includes(file.type)) {
@@ -1664,6 +2347,7 @@
             alert('يرجى اختيار صورة JPG أو PNG أو WEBP.');
 
             return;
+
         }
 
         if (file.size > 10 * 1024 * 1024) {
@@ -1673,11 +2357,13 @@
             alert('حجم الصورة يجب ألا يتجاوز 10 MB.');
 
             return;
+
         }
 
         if (previewUrl) {
 
             URL.revokeObjectURL(previewUrl);
+
         }
 
         selectedImage = file;
@@ -1693,7 +2379,9 @@
         updateSendButton();
 
         requestAnimationFrame(updateScrollState);
+
     });
+
 
     // ==========================================
     // إزالة الصورة
@@ -1702,11 +2390,15 @@
     function removeImage() {
 
         if (previewUrl) {
+
             URL.revokeObjectURL(previewUrl);
+
         }
 
         previewUrl = null;
+
         selectedImage = null;
+
         imageInput.value = '';
 
         previewImage.removeAttribute('src');
@@ -1716,14 +2408,20 @@
         updateSendButton();
 
         requestAnimationFrame(updateScrollState);
+
     }
+
 
     removeImageButton.addEventListener('click', function () {
 
         if (!isLoading) {
+
             removeImage();
+
         }
+
     });
+
 
     // ==========================================
     // الطلبات المقترحة
@@ -1745,7 +2443,9 @@
         updateSendButton();
 
         requestInput.focus();
+
     });
+
 
     // ==========================================
     // إرسال الطلب إلى Laravel
@@ -1768,6 +2468,7 @@
         if (image) {
 
             formData.append('image', image);
+
         }
 
         const executionEpoch = ++requestEpoch;
@@ -1777,6 +2478,7 @@
             activeConversation() ||
 
             createConversation(request);
+
 
         // إرسال آخر رسائل المحادثة للمساعد
 
@@ -1791,6 +2493,7 @@
                 m.text.trim() &&
 
                 !m.error
+
             )
 
             .slice(-8)
@@ -1798,16 +2501,23 @@
             .map(m => ({
 
                 role: m.role === 'user'
+
                     ? 'user'
+
                     : 'assistant',
 
                 text: m.text.slice(0, 1500)
+
             }));
 
         formData.append(
+
             'history',
+
             JSON.stringify(history)
+
         );
+
 
         const userMessage = {
 
@@ -1818,6 +2528,7 @@
             thumbnail: null,
 
             hadImage: !!image
+
         };
 
         conversation.messages.push(userMessage);
@@ -1831,13 +2542,16 @@
             text: 'جاري معالجة الطلب...',
 
             state: 'loading'
+
         };
 
         updateConversation(conversation);
 
+
         // عرض رسالة المستخدم
 
         addMessage('user', request, image);
+
 
         // تفريغ حقل الكتابة
 
@@ -1847,6 +2561,7 @@
 
         resizeTextarea();
 
+
         // بدء الانتظار
 
         setLoading(true);
@@ -1854,7 +2569,6 @@
         setStatus('جاري معالجة الطلب...', 'loading');
 
         planContainer.innerHTML = `
-
             <div class="sa-empty-plan">
 
                 <div class="spinner-border spinner-border-sm mb-3"></div>
@@ -1864,10 +2578,10 @@
                 جاري تحليل الطلب ومعالجته...
 
             </div>
-
         `;
 
         const typing = showTyping();
+
 
         try {
 
@@ -1888,10 +2602,13 @@
                 } catch (error) {
 
                     // عدم إيقاف رفع الصورة عند تعذر حفظ المعاينة
+
                 }
+
             }
 
             if (executionEpoch !== requestEpoch) return;
+
 
             // إرسال الطلب إلى الكنترولر
 
@@ -1909,10 +2626,13 @@
 
                         'X-CSRF-TOKEN':
                             form.querySelector('input[name="_token"]').value
+
                     },
 
                     body: formData
+
                 }
+
             );
 
             if (executionEpoch !== requestEpoch) return;
@@ -1927,8 +2647,11 @@
                     data?.message ||
 
                     'تعذر معالجة الطلب.'
+
                 );
+
             }
+
 
             // ==========================================
             // استقبال الرد تدريجياً Streaming
@@ -1948,6 +2671,7 @@
 
             let hadError = false;
 
+
             function ensureBot() {
 
                 if (!botContent) {
@@ -1956,10 +2680,13 @@
 
                     botContent = addMessage('bot', '')
                         .querySelector('.sa-message-text');
+
                 }
+
             }
 
-            // كتابة النص تدريجياً
+
+            // كتابة الرد تدريجياً
 
             async function typeText(text) {
 
@@ -1976,10 +2703,15 @@
                     scrollBottom();
 
                     await new Promise(
+
                         resolve => setTimeout(resolve, 15)
+
                     );
+
                 }
+
             }
+
 
             // معالجة الأحداث القادمة من الخادم
 
@@ -1992,7 +2724,9 @@
                 } else if (event.type === 'plan') {
 
                     planning = Array.isArray(event.steps)
+
                         ? event.steps
+
                         : [];
 
                     renderPlan(planning);
@@ -2002,11 +2736,15 @@
                     setStatus(
 
                         'جاري تنفيذ الخطوة ' +
+
                         event.index +
+
                         ': ' +
+
                         event.name,
 
                         'loading'
+
                     );
 
                 } else if (event.type === 'text') {
@@ -2018,10 +2756,15 @@
                     hadError = true;
 
                     await typeText(
+
                         (event.text || 'حدث خطأ.') + '\n'
+
                     );
+
                 }
+
             }
+
 
             // قراءة البث وتقسيمه إلى أحداث
 
@@ -2034,8 +2777,11 @@
                 if (done) break;
 
                 buffer += decoder.decode(
+
                     value,
+
                     { stream: true }
+
                 );
 
                 let pos;
@@ -2057,6 +2803,7 @@
                     } catch (e) {
 
                         continue;
+
                     }
 
                     if (event.type === 'done') {
@@ -2064,12 +2811,15 @@
                         finished = true;
 
                         break;
+
                     }
 
                     await handleEvent(event);
 
                     if (executionEpoch !== requestEpoch) return;
+
                 }
+
             }
 
             reader.cancel().catch(() => {});
@@ -2079,6 +2829,7 @@
             typing.remove();
 
             botText = botText.trim() ||
+
                 'لم تصل نتيجة من المساعد.';
 
             ensureBot();
@@ -2088,6 +2839,7 @@
             if (hadError) {
 
                 botContent.parentElement.classList.add('sa-error');
+
             }
 
             const finalText = hadError
@@ -2104,6 +2856,7 @@
 
             setStatus(finalText, finalState);
 
+
             // حفظ رد المساعد
 
             conversation.messages.push({
@@ -2113,11 +2866,13 @@
                 text: botText,
 
                 error: hadError
+
             });
 
             conversation.planning = planning.map(step => ({
 
                 step_name: String(step?.step_name || '')
+
             }));
 
             conversation.status = {
@@ -2125,11 +2880,13 @@
                 text: finalText,
 
                 state: finalState
+
             };
 
             conversation.pending = false;
 
             updateConversation(conversation);
+
 
         } catch (error) {
 
@@ -2142,18 +2899,23 @@
                 'bot',
 
                 error.message ||
+
                     'حدث خطأ أثناء الاتصال بالمساعد الذكي.',
 
                 null,
 
                 true
+
             );
 
             renderPlan([]);
 
             setStatus(
+
                 'تعذر معالجة الطلب',
+
                 'error'
+
             );
 
             conversation.messages.push({
@@ -2161,9 +2923,11 @@
                 role: 'bot',
 
                 text: error.message ||
+
                     'حدث خطأ أثناء الاتصال بالمساعد الذكي.',
 
                 error: true
+
             });
 
             conversation.planning = [];
@@ -2173,11 +2937,13 @@
                 text: 'تعذر معالجة الطلب',
 
                 state: 'error'
+
             };
 
             conversation.pending = false;
 
             updateConversation(conversation);
+
 
         } finally {
 
@@ -2188,9 +2954,13 @@
                 requestInput.focus();
 
                 scrollBottom();
+
             }
+
         }
+
     });
+
 
     // ==========================================
     // الإرسال باستخدام Enter
@@ -2213,9 +2983,13 @@
             if (!isLoading && requestInput.value.trim()) {
 
                 form.requestSubmit();
+
             }
+
         }
+
     });
+
 
     // ==========================================
     // بدء محادثة جديدة
@@ -2234,7 +3008,9 @@
         closeMenu();
 
         requestInput.focus();
+
     });
+
 
     // ==========================================
     // مراقبة تغير حجم المحادثة
@@ -2246,10 +3022,13 @@
             new ResizeObserver(function () {
 
                 updateScrollState();
+
             });
 
         resizeObserver.observe(messages);
+
     }
+
 
     // ==========================================
     // تحرير روابط الصور عند مغادرة الصفحة
@@ -2264,15 +3043,21 @@
         if (previewUrl) {
 
             URL.revokeObjectURL(previewUrl);
+
         }
 
         messageImageUrls.forEach(url => {
 
             URL.revokeObjectURL(url);
+
         });
+
     });
 
+
+    // ==========================================
     // استعادة السجل عند العودة إلى الصفحة
+    // ==========================================
 
     window.addEventListener('pageshow', event => {
 
@@ -2283,8 +3068,11 @@
             setLoading(false);
 
             restoreConversation();
+
         }
+
     });
+
 
     // ==========================================
     // التهيئة الأولية
