@@ -162,7 +162,8 @@ class VideoController extends Controller
     public function index()
     {
         // جلب الفيديوهات مع بيانات المنتج المرتبط بها لتحسين الأداء
-        $videos = Video::with('product')->orderBy('created_at', 'desc')->get();
+        $videos = Video::with(['product', 'stats'])->orderBy('created_at', 'desc')->get();
+
         return view('Videos.videos', compact('videos'));
     }
     public function destroy($id)
