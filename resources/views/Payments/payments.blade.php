@@ -60,18 +60,6 @@
         .pm-act.ok:hover, .pm-act.ok.on { background: #008870; border-color: #008870; color: #fff; }
         .pm-act.no:hover, .pm-act.no.on { background: #e53935; border-color: #e53935; color: #fff; }
 
-        .pm-select {
-            height: 40px;
-            padding: 0 12px;
-            border: 1px solid var(--op-border);
-            border-radius: 12px;
-            background: #fff;
-            font-size: 14px;
-            outline: none;
-        }
-
-        .pm-select:focus { border-color: var(--op-accent); }
-
         /* ===== نافذة التأكيد ===== */
         .pm-modal {
             position: fixed;
@@ -156,7 +144,6 @@
         .op-btn.danger:hover { color: #fff; filter: brightness(1.06); }
 
         @media (max-width: 767px) {
-            .pm-select { flex: 1; }
             .pm-actions { justify-content: flex-end; }
         }
     </style>
@@ -177,12 +164,29 @@
                 <i class="bi bi-search"></i>
                 <input type="text" id="paySearch" placeholder="رقم الطلب، العميل أو رقم العملية">
             </div>
-            <select class="pm-select" id="methodFilter">
-                <option value="all">كل طرق الدفع</option>
-                @foreach(\App\Models\Payment::PROVIDERS as $key => $p)
-                    <option value="{{ $key }}">{{ $p['label'] }}</option>
-                @endforeach
-            </select>
+
+            @include('Layouts.partials.filters', [
+                'title' => 'تصفية المدفوعات',
+                'filters' => [
+                    'date' => ['type' => 'period', 'label' => 'تاريخ الدفع'],
+                    'method' => [
+                        'type' => 'checks',
+                        'label' => 'طريقة الدفع',
+                        'options' => collect(\App\Models\Payment::PROVIDERS)
+                            ->only($payments->map(fn ($p) => $p->methodKey())->unique()->all())
+                            ->map(fn ($p) => ['label' => $p['label']]),
+                    ],
+                    'account' => [
+                        'type' => 'select',
+                        'label' => 'حساب المتجر المستلم',
+                        'all' => 'كل الحسابات',
+                        'options' => $payments->filter(fn ($p) => $p->store_account_name)
+                            ->mapWithKeys(fn ($p) => [$p->store_account_name . '|' . $p->store_account_number => $p->store_account_name . ' • ' . $p->store_account_number]),
+                    ],
+                    'amount' => ['type' => 'range', 'label' => 'المبلغ'],
+                ],
+                'sorts' => ['id:desc' => 'الأحدث', 'id:asc' => 'الأقدم', 'amount:desc' => 'الأعلى مبلغاً', 'amount:asc' => 'الأقل مبلغاً'],
+            ])
             <a href="/payments" class="op-btn" title="تحديث"><i class="bi bi-arrow-clockwise"></i></a>
         </div>
     </div>
@@ -248,7 +252,14 @@
                         data-order="#{{ $payment->order_id }}"
                         data-customer="{{ $name }}"
                         data-method-label="{{ $info['label'] }}"
-                        data-ref="{{ $ref }}">
+                        data-ref="{{ $ref }}"
+                        data-row="{{ json_encode([
+                            'id' => $payment->payment_id,
+                            'date' => $payment->created_at->timestamp,
+                            'method' => $payment->methodKey(),
+                            'account' => $payment->store_account_name . '|' . $payment->store_account_number,
+                            'amount' => (float) $payment->amount,
+                        ]) }}">
 
                         <td class="op-td-main">
                             <div class="op-customer">
@@ -353,19 +364,16 @@
 <script>
     const rows = [...document.querySelectorAll('#paymentsTable tbody tr')];
     const search = document.getElementById('paySearch');
-    const methodFilter = document.getElementById('methodFilter');
     const empty = document.getElementById('payEmpty');
     let activeTab = 'pending';
 
     // ===== التصفية =====
     function applyFilter() {
         const q = search.value.trim().toLowerCase();
-        const method = methodFilter.value;
         let visible = 0;
 
         rows.forEach(row => {
             const show = (activeTab === 'all' || row.dataset.state === activeTab)
-                && (method === 'all' || row.dataset.method === method)
                 && row.dataset.search.includes(q);
             row.hidden = !show;
             if (show) visible++;
@@ -394,7 +402,6 @@
     }
 
     search.addEventListener('input', applyFilter);
-    methodFilter.addEventListener('change', applyFilter);
 
     document.querySelectorAll('.op-tab').forEach(tab => {
         tab.addEventListener('click', () => {
