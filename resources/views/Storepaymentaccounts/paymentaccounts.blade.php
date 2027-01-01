@@ -27,6 +27,23 @@
                 <input type="text" class="search-input" placeholder="ابحث عن حساب..." id="sectionSearch">
             </div>
 
+            @include('Layouts.partials.filters', [
+                'title' => 'تصفية حسابات الدفع',
+                'filters' => [
+                    'type' => [
+                        'type' => 'segment',
+                        'label' => 'نوع الحساب',
+                        'options' => ['bank' => 'بنكي', 'wallet' => 'محفظة'],
+                    ],
+                    'status' => [
+                        'type' => 'segment',
+                        'label' => 'الحالة',
+                        'options' => ['active' => 'نشط', 'inactive' => 'غير نشط'],
+                    ],
+                ],
+                'sorts' => ['id:desc' => 'الأحدث', 'id:asc' => 'الأقدم', 'name:asc' => 'اسم المزود'],
+            ])
+
             <a href="{{ url('store_payment_accounts') }}" class="at-btn" title="تحديث الصفحة">
                 <i class="bi bi-arrow-clockwise"></i>
             </a>
@@ -52,7 +69,13 @@
                 </thead>
                 <tbody>
                     @forelse ($accounts as $account)
-                    <tr class="card-item">
+                    <tr class="card-item"
+                        data-row="{{ json_encode([
+                            'id' => $account->store_payment_account_id,
+                            'name' => (string) $account->provider_name,
+                            'type' => $account->account_type,
+                            'status' => $account->is_active ? 'active' : 'inactive',
+                        ]) }}">
                         <td><span class="at-num">{{ $loop->iteration }}</span></td>
                         <td>
                             @if($account->account_type == 'bank')
