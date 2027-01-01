@@ -14,6 +14,19 @@
                     <input type="text" class="search-input" placeholder="بحث..." id="sectionSearch">
                 </div>
 
+                @include('Layouts.partials.filters', [
+                    'title' => 'تصفية العملاء',
+                    'filters' => [
+                        'buyer' => [
+                            'type' => 'segment',
+                            'label' => 'الطلبات',
+                            'options' => ['yes' => 'لديه طلبات', 'no' => 'بدون طلبات'],
+                        ],
+                        'date' => ['type' => 'period', 'label' => 'تاريخ التسجيل'],
+                    ],
+                    'sorts' => ['id:desc' => 'الأحدث', 'id:asc' => 'الأقدم', 'name:asc' => 'الاسم', 'orders:desc' => 'الأكثر طلبات'],
+                ])
+
                 <a href="/customers" class="btn-add-product shadow-sm" style="justify-content: center ;" title="تحديث الصفحة">
                     <i class="bi bi-arrow-clockwise"></i>
                 </a>
@@ -21,7 +34,14 @@
 
             <div class="row g-4 px-2">
                 @forelse($customers as $customer)
-                    <div class="card card-item border-0 shadow-sm rounded-4 overflow-hidden position-relative bg-white" title="رقم العميل: {{ $customer->phone ?? '-' }} ">
+                    <div class="card card-item border-0 shadow-sm rounded-4 overflow-hidden position-relative bg-white" title="رقم العميل: {{ $customer->phone ?? '-' }} "
+                        data-row="{{ json_encode([
+                            'id' => $customer->customer_id,
+                            'name' => (string) $customer->name,
+                            'buyer' => $customer->orders_count ? 'yes' : 'no',
+                            'orders' => $customer->orders_count,
+                            'date' => $customer->created_at?->timestamp ?? 0,
+                        ]) }}">
                         <div class="card-body p-3">
                             <div class="d-flex align-items-center">
 

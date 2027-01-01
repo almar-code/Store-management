@@ -20,6 +20,29 @@
                 <i class="bi bi-search"></i>
                 <input type="text" id="orderSearch" placeholder="ابحث برقم الطلب، الاسم، الجوال أو المدينة">
             </div>
+
+            @include('Layouts.partials.filters', [
+                'title' => 'تصفية الطلبات',
+                'filters' => [
+                    'date' => ['type' => 'period', 'label' => 'تاريخ الطلب'],
+                    'pay' => ['type' => 'select', 'label' => 'حالة الدفع', 'options' => \App\Models\Order::PAYMENT_STATUSES],
+                    'method' => [
+                        'type' => 'checks',
+                        'label' => 'طريقة الدفع',
+                        'options' => collect(\App\Models\Payment::PROVIDERS)
+                            ->only($orders->map(fn ($o) => $o->payment?->methodKey())->filter()->unique()->all())
+                            ->map(fn ($p) => ['label' => $p['label']]),
+                    ],
+                    'city' => [
+                        'type' => 'select',
+                        'label' => 'المدينة',
+                        'all' => 'كل المدن',
+                        'options' => $orders->map(fn ($o) => trim((string) $o->address?->city))->filter()->unique()->sort()->mapWithKeys(fn ($city) => [$city => $city]),
+                    ],
+                    'total' => ['type' => 'range', 'label' => 'إجمالي الطلب'],
+                ],
+                'sorts' => ['id:desc' => 'الأحدث', 'id:asc' => 'الأقدم', 'total:desc' => 'الأعلى مبلغاً', 'total:asc' => 'الأقل مبلغاً'],
+            ])
             <a href="/orders" class="op-btn" title="تحديث">
                 <i class="bi bi-arrow-clockwise"></i>
             </a>
@@ -75,8 +98,8 @@
         <table class="op-table" id="ordersTable">
             <thead>
                 <tr>
-                    <th>رقم الطلب</th>
                     <th>العميل</th>
+                    <th>رقم الطلب</th>
                     <th>المدينة</th>
                     <th>القطع</th>
                     <th>الإجمالي</th>
@@ -92,7 +115,15 @@
                         $name = $order->customer->name ?? 'عميل';
                         $search = mb_strtolower($order->order_id . ' ' . $name . ' ' . ($order->customer->phone ?? '') . ' ' . ($order->address->city ?? ''));
                     @endphp
-                    <tr data-status="{{ $order->status }}" data-search="{{ $search }}">
+                    <tr data-status="{{ $order->status }}" data-search="{{ $search }}"
+                        data-row="{{ json_encode([
+                            'id' => $order->order_id,
+                            'date' => $order->created_at->timestamp,
+                            'pay' => $order->payment_status,
+                            'method' => $order->payment?->methodKey(),
+                            'city' => trim((string) $order->address?->city),
+                            'total' => (float) $order->total_price,
+                        ]) }}">
                         <td class="op-td-main">
                             <div class="op-customer">
                                 <div class="op-avatar">{{ mb_substr($name, 0, 1) }}</div>

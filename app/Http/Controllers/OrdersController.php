@@ -12,7 +12,7 @@ class OrdersController extends Controller
     // قائمة الطلبات
     public function Orders()
     {
-        $orders = Order::with(['customer', 'address', 'payment.method'])
+        $orders = Order::with(['customer', 'address', 'payment.method', 'payment.storeAccount'])
             ->withSum('orderItems as items_qty', 'quantity')
             ->latest()
             ->get();

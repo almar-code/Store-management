@@ -26,6 +26,24 @@
                     <input type="text" class="search-input" placeholder="ابحث عن مستخدم..." id="sectionSearch">
                 </div>
 
+                @include('Layouts.partials.filters', [
+                    'title' => 'تصفية المستخدمين',
+                    'filters' => [
+                        'access' => [
+                            'type' => 'segment',
+                            'label' => 'الصلاحيات',
+                            'options' => ['yes' => 'لديه صلاحية', 'no' => 'بدون صلاحية'],
+                        ],
+                        'permission' => [
+                            'type' => 'checks',
+                            'label' => 'نوع الصلاحية',
+                            'options' => $users->flatMap->userPermissions->map(fn ($p) => $p->permission)->filter()
+                                ->mapWithKeys(fn ($p) => [$p->permission_id => ['label' => $p->permission_name]]),
+                        ],
+                    ],
+                    'sorts' => ['id:desc' => 'الأحدث', 'id:asc' => 'الأقدم', 'name:asc' => 'الاسم'],
+                ])
+
                 <a href="/addUser" id="tour-add-btn" class="at-btn-solid"
                     data-intro="أضف مستخدم جديد للنظام من هذا الزر" data-step="2" title="إضافة مستخدم">
                     <i class="bi bi-plus-lg"></i>
@@ -59,7 +77,13 @@
                                 // المستخدم الذي لديه صلاحيات يظهر اسمه بالأخضر
                                 $hasPermissions = $user->userPermissions->isNotEmpty();
                             @endphp
-                            <tr class="card-item">
+                            <tr class="card-item"
+                                data-row="{{ json_encode([
+                                    'id' => $user->user_id,
+                                    'name' => (string) $user->full_name,
+                                    'access' => $hasPermissions ? 'yes' : 'no',
+                                    'permission' => $user->userPermissions->pluck('permission_id'),
+                                ]) }}">
                                 <td><span class="at-num">{{ $loop->iteration }}</span></td>
                                 <td class="card-title fw-bold {{ $hasPermissions ? 'at-accent' : '' }}">{{ $user->full_name }}</td>
                                 <td class="{{ $hasPermissions ? 'at-accent' : 'at-muted' }}">{{ $user->username }}</td>

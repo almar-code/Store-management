@@ -15,6 +15,24 @@
                     <input type="text" class="search-input" placeholder="Search" id="sectionSearch">
                 </div>
 
+                @include('Layouts.partials.filters', [
+                    'title' => 'تصفية الفئات',
+                    'filters' => [
+                        'section' => [
+                            'type' => 'checks',
+                            'label' => 'القسم',
+                            'dropdown' => 'كل الأقسام',
+                            'options' => $filterSections->mapWithKeys(fn ($s) => [$s->cat_id => ['label' => $s->cat_name]]),
+                        ],
+                        'content' => [
+                            'type' => 'segment',
+                            'label' => 'المنتجات',
+                            'options' => ['full' => 'فيها منتجات', 'empty' => 'فارغة'],
+                        ],
+                    ],
+                    'sorts' => ['id:desc' => 'الأحدث', 'id:asc' => 'الأقدم', 'name:asc' => 'الاسم', 'products:desc' => 'الأكثر منتجات'],
+                ])
+
                 <a href="/addcategorie" class="btn-add-product shadow-sm">
                     إضافة فئة
                     <i class="bi bi-plus-lg ms-2"></i>
@@ -27,7 +45,14 @@
             <div class="row g-4 px-2">
 
                 @forelse($Subcategory as $category)
-                    <div class="card card-item  border-0 shadow-sm rounded-4 overflow-hidden position-relative bg-white card-item">
+                    <div class="card card-item  border-0 shadow-sm rounded-4 overflow-hidden position-relative bg-white card-item"
+                        data-row="{{ json_encode([
+                            'id' => $category->subcat_id,
+                            'name' => (string) $category->subcat_name,
+                            'section' => $category->cat_id,
+                            'content' => $category->products_count ? 'full' : 'empty',
+                            'products' => $category->products_count,
+                        ]) }}">
 
                         <div class="card-body p-2">
 

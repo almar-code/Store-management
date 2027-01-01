@@ -14,5 +14,11 @@ class Category extends Model
         'cat_name',
         'cat_name_en'
     ];
+
+    // منتجات القسم عبر الفئات
+    public function products()
+    {
+        return $this->hasManyThrough(Product::class, Subcategory::class, 'cat_id', 'subcat_id', 'cat_id', 'subcat_id');
+    }
     
 }

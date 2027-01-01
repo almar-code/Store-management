@@ -76,6 +76,18 @@
                 <input type="text" class="search-input" placeholder="بحث عن فيديو..." id="sectionSearch">
             </div>
 
+            @include('Layouts.partials.filters', [
+                'title' => 'تصفية الفيديوهات',
+                'filters' => [
+                    'kind' => [
+                        'type' => 'segment',
+                        'label' => 'نوع الفيديو',
+                        'options' => ['product' => 'لمنتج', 'general' => 'عام'],
+                    ],
+                ],
+                'sorts' => ['id:desc' => 'الأحدث', 'id:asc' => 'الأقدم', 'views:desc' => 'الأكثر مشاهدة', 'likes:desc' => 'الأكثر إعجاباً'],
+            ])
+
             <a href="/add_video" class="btn-add-product shadow-sm">
                 إضافة فيديو 
                 <i class="bi bi-plus-lg ms-2"></i>
@@ -84,7 +96,13 @@
 
         <div class="row g-4 px-2">
             @forelse($videos as $video)
-                <div class="card card-item border-0 shadow-sm rounded-4 overflow-hidden position-relative bg-white mb-3">
+                <div class="card card-item border-0 shadow-sm rounded-4 overflow-hidden position-relative bg-white mb-3"
+                    data-row="{{ json_encode([
+                        'id' => $video->video_id,
+                        'kind' => $video->product ? 'product' : 'general',
+                        'views' => (int) $video->stats?->views_count,
+                        'likes' => (int) $video->stats?->likes_count,
+                    ]) }}">
                     <div class="card-body p-2">
                         <div class="d-flex align-items-center justify-content-between">
                             

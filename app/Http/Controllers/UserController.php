@@ -102,7 +102,7 @@ class UserController extends Controller
     public function Users(){
         try {
 
-            $users = User::with('userPermissions')->get();
+            $users = User::with('userPermissions.permission')->get();
             // $users =User::all();
             return view('Users.users', compact('users'));
         } catch (\Throwable $th) {

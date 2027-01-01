@@ -24,6 +24,23 @@
                 <input type="text" class="search-input" placeholder="ابحث عن مستخدم أو صلاحية..." id="sectionSearch">
             </div>
 
+            @include('Layouts.partials.filters', [
+                'title' => 'تصفية الصلاحيات',
+                'filters' => [
+                    'status' => [
+                        'type' => 'segment',
+                        'label' => 'الحالة',
+                        'options' => ['active' => 'نشط', 'inactive' => 'غير نشط'],
+                    ],
+                    'permission' => [
+                        'type' => 'checks',
+                        'label' => 'نوع الصلاحية',
+                        'options' => $permissions->mapWithKeys(fn ($p) => [$p->permission_id => ['label' => $p->permission->permission_name]]),
+                    ],
+                ],
+                'sorts' => ['date:desc' => 'الأحدث', 'date:asc' => 'الأقدم', 'name:asc' => 'اسم المستخدم'],
+            ])
+
             <a href="/permission" class="at-btn" title="تحديث الصفحة">
                 <i class="bi bi-arrow-clockwise"></i>
             </a>
@@ -47,7 +64,13 @@
                 </thead>
                 <tbody>
                     @forelse ($permissions as $permission)
-                    <tr class="card-item">
+                    <tr class="card-item"
+                        data-row="{{ json_encode([
+                            'date' => $permission->created_at?->timestamp ?? 0,
+                            'name' => (string) $permission->user->full_name,
+                            'status' => $permission->is_active ? 'active' : 'inactive',
+                            'permission' => $permission->permission_id,
+                        ]) }}">
                         <td><span class="at-num">{{ $loop->iteration }}</span></td>
                         <td class="card-title fw-bold">{{ $permission->user->full_name }}</td>
                         <td>

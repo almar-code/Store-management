@@ -24,6 +24,27 @@
                 <input type="text" class="search-input" placeholder="ابحث عن إعلان..." id="sectionSearch">
             </div>
 
+            @include('Layouts.partials.filters', [
+                'title' => 'تصفية الإعلانات',
+                'filters' => [
+                    'status' => [
+                        'type' => 'segment',
+                        'label' => 'الحالة',
+                        'options' => ['active' => 'نشط', 'inactive' => 'غير نشط', 'expired' => 'منتهي'],
+                    ],
+                    'type' => [
+                        'type' => 'checks',
+                        'label' => 'نوع الإعلان',
+                        'options' => [
+                            'image' => ['label' => 'إعلان خاص'],
+                            'general' => ['label' => 'إعلان عام'],
+                            'link' => ['label' => 'إعلان برابط'],
+                        ],
+                    ],
+                ],
+                'sorts' => ['id:desc' => 'الأحدث', 'id:asc' => 'الأقدم', 'ends:asc' => 'الأقرب انتهاءً', 'name:asc' => 'الاسم'],
+            ])
+
             <a href="{{ url()->current() }}" class="at-btn" title="تحديث الصفحة">
                 <i class="bi bi-arrow-clockwise"></i>
             </a>
@@ -59,7 +80,14 @@
                         $statusClass = $adss->is_active ? 'green' : ($isExpired ? 'amber' : 'red');
                         $statusLabel = $adss->is_active ? 'نشط' : ($isExpired ? 'منتهي' : 'غير نشط');
                     @endphp
-                    <tr class="card-item">
+                    <tr class="card-item"
+                        data-row="{{ json_encode([
+                            'id' => $adss->ads_id,
+                            'name' => (string) $adss->AdsName,
+                            'type' => $typeKey,
+                            'status' => $adss->is_active ? 'active' : ($isExpired ? 'expired' : 'inactive'),
+                            'ends' => $isExpired || !$adss->expires_at ? PHP_INT_MAX : $adss->expires_at->timestamp,
+                        ]) }}">
                         <td><span class="at-num">{{ $loop->iteration }}</span></td>
                         <td>
                             <img src="{{ asset('storage/uploads/Advertisement/' . $adss->AdsImage) }}" class="at-thumb" alt="" loading="lazy">
