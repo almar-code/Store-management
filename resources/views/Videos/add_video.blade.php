@@ -1,4 +1,72 @@
 @extends('Layouts.master')
+@section('link')
+    <style>
+        .insta-box {
+            border: 1px solid color-mix(in srgb, var(--default-color), transparent 80%);
+            border-radius: 12px;
+            padding: 16px 20px;
+        }
+
+        .insta-question {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            font-weight: 600;
+        }
+
+        .insta-icon {
+            color: #e1306c;
+            margin-left: 6px;
+        }
+
+        .insta-choices {
+            display: flex;
+            gap: 8px;
+        }
+
+        .insta-choice {
+            min-width: 72px;
+            padding: 8px 20px;
+            text-align: center;
+            cursor: pointer;
+            border: 1px solid color-mix(in srgb, var(--default-color), transparent 75%);
+            border-radius: 10px;
+        }
+
+        .btn-check:checked+.insta-choice {
+            background-color: var(--accent-color);
+            border-color: var(--accent-color);
+            color: var(--contrast-color);
+        }
+
+        .btn-check:focus-visible+.insta-choice {
+            outline: 3px solid color-mix(in srgb, var(--accent-color), transparent 60%);
+        }
+
+        .insta-label {
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+
+        .insta-caption {
+            border-radius: 12px;
+            padding: 12px 16px;
+            background-color: var(--surface-color);
+            color: var(--default-color);
+        }
+
+        .insta-hint {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            margin-top: 6px;
+            font-size: 13px;
+            color: color-mix(in srgb, var(--default-color), transparent 35%);
+        }
+    </style>
+@endsection
 @section('content')
 
     <!-- Contact Section -->
@@ -54,10 +122,49 @@
                             @error('video_file')
                                 <div class="form-error text-danger mt-1">
                                     <i class="bi bi-exclamation-circle"></i>
-                                    الرجاء اختيار ملف فيديو صالح
+                                    {{ $message }}
                                 </div>
                             @enderror
                         </div>
+
+                        <!-- سؤال النشر على إنستغرام -->
+                        @if (!isset($editVideo))
+                            <div class="insta-box mb-4">
+                                <div class="insta-question">
+                                    <span><i class="bi bi-instagram insta-icon"></i> هل تريد نشر الريلز على إنستغرام؟</span>
+
+                                    <div class="insta-choices">
+                                        <input type="radio" class="btn-check" name="publish_instagram" id="insta_yes"
+                                            value="1" autocomplete="off" @checked(old('publish_instagram') === '1')>
+                                        <label class="insta-choice" for="insta_yes">نعم</label>
+
+                                        <input type="radio" class="btn-check" name="publish_instagram" id="insta_no"
+                                            value="0" autocomplete="off" @checked(old('publish_instagram', '0') !== '1')>
+                                        <label class="insta-choice" for="insta_no">لا</label>
+                                    </div>
+                                </div>
+
+                                <!-- يظهر فقط عند اختيار نعم -->
+                                <div id="insta_details" class="mt-3" style="display: none">
+                                    <label for="instagram_caption" class="insta-label">معلومات الريلز</label>
+                                    <textarea class="form-control insta-caption" id="instagram_caption" name="instagram_caption"
+                                        rows="6" maxlength="2200"
+                                        placeholder="مثال: عباية كريب بتطريز يدوي، متوفرة بكل المقاسات. اطلبيها الآن من متجرنا #عبايات">{{ old('instagram_caption') }}</textarea>
+
+                                    <div class="insta-hint">
+                                        <span>هذا النص سيظهر كوصف للفيديو في إنستغرام</span>
+                                        <span dir="ltr" class="text-nowrap"><span id="insta_count">0</span> / 2200</span>
+                                    </div>
+
+                                    @error('instagram_caption')
+                                        <div class="form-error text-danger mt-1">
+                                            <i class="bi bi-exclamation-circle"></i>
+                                            {{ $message }}
+                                        </div>
+                                    @enderror
+                                </div>
+                            </div>
+                        @endif
 
                         <!-- الأزرار -->
                         <div class="d-grid" style="direction: ltr">
@@ -76,4 +183,37 @@
           </div> 
         </div>
     </section>
+@endsection
+
+@section('jsfile')
+    <script>
+        (function () {
+            const yes = document.getElementById('insta_yes');
+            const no = document.getElementById('insta_no');
+            const details = document.getElementById('insta_details');
+            const caption = document.getElementById('instagram_caption');
+            const count = document.getElementById('insta_count');
+            if (!yes || !no) return;
+
+            // إظهار حقل المعلومات عند "نعم" وجعله مطلوباً، وإخفاؤه عند "لا"
+            function toggleDetails() {
+                details.style.display = yes.checked ? 'block' : 'none';
+                caption.required = yes.checked;
+            }
+
+            function updateCount() {
+                count.textContent = caption.value.length;
+            }
+
+            yes.addEventListener('change', function () {
+                toggleDetails();
+                caption.focus();
+            });
+            no.addEventListener('change', toggleDetails);
+            caption.addEventListener('input', updateCount);
+
+            toggleDetails();
+            updateCount();
+        })();
+    </script>
 @endsection

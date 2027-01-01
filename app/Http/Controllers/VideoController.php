@@ -5,6 +5,9 @@ use App\Models\Video;
 use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use App\Models\VideoStat;
 class VideoController extends Controller
 {
@@ -73,7 +76,9 @@ class VideoController extends Controller
             'views_count'     => $stats->views_count ?? 0,
             'comments_count'  => $video->comments_count,
         ];
-    }    public function AddVideoToProduct($productID)
+    }
+
+    public function AddVideoToProduct($productID)
     {
         try {
             $productName = Product::findOrFail($productID)->p_name;
@@ -97,68 +102,88 @@ class VideoController extends Controller
     }
     public function store(Request $request, $productID = null)
     {
-        // 1. التحقق من البيانات
+        // هل اختار المستخدم النشر على إنستغرام؟
+        $publishToInstagram = $request->boolean('publish_instagram');
+
+        // توحيد الأسطر حتى يكون عدد الحروف مطابقاً للعداد في الصفحة
+        $request->merge([
+            'instagram_caption' => trim(str_replace("\r\n", "\n", (string) $request->input('instagram_caption'))),
+        ]);
+
+        // 1. التحقق من البيانات (إنستغرام يقبل MP4 و MOV فقط)
         $request->validate([
-            'video_file' => 'required|mimes:mp4,mov,ogg,qt|max:51200', // حد أقصى 50 ميجا مثلاً
+            'video_file' => 'required|mimes:' . ($publishToInstagram ? 'mp4,mov,qt' : 'mp4,mov,ogg,qt') . '|max:51200', // حد أقصى 50 ميجا
+            'instagram_caption' => $publishToInstagram ? 'required|string|max:2200' : 'nullable',
+        ], [
+            'video_file.required' => 'الرجاء اختيار ملف فيديو',
+            'video_file.mimes'    => $publishToInstagram
+                ? 'إنستغرام يقبل فيديو بصيغة MP4 أو MOV فقط'
+                : 'الرجاء اختيار ملف فيديو صالح',
+            'video_file.max'      => 'حجم الفيديو يجب ألا يتجاوز 50 ميجا',
+            'video_file.uploaded' => 'لم يكتمل رفع الفيديو، قد يكون حجمه أكبر من المسموح',
+            'instagram_caption.required' => 'اكتب معلومات الريلز التي ستظهر في إنستغرام',
+            'instagram_caption.max'      => 'وصف إنستغرام يجب ألا يتجاوز 2200 حرف',
         ]);
 
         try {
-            // 2. معالجة ملف الفيديو
-            if ($request->hasFile('video_file')) {
-                $videoFile = $request->file('video_file');
+            // 2. حفظ ملف الفيديو
+            $videoFile = $request->file('video_file');
 
-                // إنشاء اسم فريد للملف لمنع التكرار
-                $videoName = time() . '_' . $videoFile->getClientOriginalName();
+            // اسم إنجليزي فريد، لأن إنستغرام يرفض الروابط التي فيها حروف عربية
+            $extension = strtolower($videoFile->getClientOriginalExtension());
+            if (!in_array($extension, ['mp4', 'mov', 'ogg', 'qt'], true)) {
+                $extension = 'mp4';
+            }
+            $videoName = time() . '_' . Str::lower(Str::random(8)) . '.' . $extension;
 
-                // نقل الملف إلى المجلد المطلوب في public
-                $videoFile->move(public_path('storage/uploads/videos'), $videoName);
+            // نقل الملف إلى المجلد المطلوب في public
+            $videoFile->move(public_path('storage/uploads/videos'), $videoName);
 
-                // 3. تخزين البيانات في قاعدة البيانات
-                $video = Video::create([
-                    'video_path' => $videoName,
-                    'product_id' => $productID, // سيأخذ القيمة إذا وُجدت أو يظل null
-                ]);
+            // 3. تخزين البيانات في قاعدة البيانات
+            Video::create([
+                'video_path' => $videoName,
+                'product_id' => $productID, // سيأخذ القيمة إذا وُجدت أو يظل null
+            ]);
+        } catch (\Throwable $th) {
+            return redirect()->back()->withInput()->with('error', 'حدث خطأ أثناء إضافة الفيديو: ' . $th->getMessage());
+        }
 
-                // --- بداية كود الأتمتة وإرسال البيانات إلى n8n ---
-                try {
-                    // بناء رابط الفيديو المباشر كما هو في الـ API
-                    $videoUrl = rtrim(config('app.url'), '/') . '/storage/uploads/videos/' . $videoName;
+        // 4. اختار "لا": يُحفظ الفيديو في المتجر فقط
+        if (!$publishToInstagram) {
+            return redirect()->back()->with('success', 'تم إضافة الفيديو بنجاح');
+        }
 
-                    // جلب اسم المنتج إذا كان الفيديو مرتبطاً بمنتج، وإلا نعتبره فيديو عام
-                    $productName = 'فيديو عام';
-                    if ($productID) {
-                        $product = Product::find($productID);
-                        if ($product) {
-                            $productName = $product->p_name;
-                        }
-                    }
+        // 5. اختار "نعم": نرسل الفيديو مع الوصف الذي كتبه إلى n8n
+        if ($this->sendToInstagram($videoName, $request->input('instagram_caption'))) {
+            return redirect()->back()->with('success', 'تم إضافة الفيديو وإرساله للنشر على إنستغرام');
+        }
 
-                    // تجهيز الكابشن (الوصف) للريل
-                    $caption = "🎬 وصلنا حديثاً: " . $productName . " ✨\n\n";
-                    $caption .= "تصفحوا متجرنا الآن للمزيد من التفاصيل والطلب! 🛍️";
+        return redirect()->back()->with('error', 'تم حفظ الفيديو في المتجر، لكن تعذر إرساله إلى إنستغرام');
+    }
 
-                    // إرسال الطلب إلى n8n
-                    \Illuminate\Support\Facades\Http::timeout(5)->post(config('services.n8n.instagram_webhook'), [
-                        'video_url' => $videoUrl,
-                        'caption'   => $caption
-                    ]);
+    // إرسال الفيديو والوصف إلى n8n، وترجع true إذا استلم n8n الطلب
+    private function sendToInstagram(string $videoName, string $caption): bool
+    {
+        try {
+            $videoUrl = rtrim(config('app.url'), '/') . '/storage/uploads/videos/' . $videoName;
 
-                } catch (\Throwable $webhookException) {
-                    // نضع هذا داخل catch مستقلة حتى لو فشل الاتصال بـ n8n لأي سبب، لا يتعطل حفظ الفيديو في متجرك
-                    \Illuminate\Support\Facades\Log::error('n8n Webhook Error: ' . $webhookException->getMessage());
-                }
-                // --- نهاية كود الأتمتة ---
+            $response = Http::timeout(15)->post(config('services.n8n.instagram_webhook'), [
+                'video_url' => $videoUrl,
+                'caption'   => $caption,
+            ]);
 
-                return redirect()->back()->with('success', 'تم إضافة الفيديو بنجاح وجاري إرساله للانستجرام');
+            if ($response->successful()) {
+                return true;
             }
 
-            return redirect()->back()->with('error', 'الرجاء اختيار ملف فيديو');
-
-        } catch (\Throwable $th) {
-            // طباعة الخطأ الفعلي للتصحيح (اختياري)
-            return redirect()->back()->with('error', 'حدث خطأ أثناء إضافة الفيديو: ' . $th->getMessage());
+            Log::error('n8n Instagram Webhook Error: HTTP ' . $response->status());
+        } catch (\Throwable $webhookException) {
+            Log::error('n8n Instagram Webhook Error: ' . $webhookException->getMessage());
         }
+
+        return false;
     }
+
     public function index()
     {
         // جلب الفيديوهات مع بيانات المنتج المرتبط بها لتحسين الأداء
