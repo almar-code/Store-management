@@ -16,6 +16,18 @@
 
                 </div>
 
+                @include('Layouts.partials.filters', [
+                    'title' => 'تصفية الأقسام',
+                    'filters' => [
+                        'content' => [
+                            'type' => 'segment',
+                            'label' => 'المنتجات',
+                            'options' => ['full' => 'فيه منتجات', 'empty' => 'فارغ'],
+                        ],
+                    ],
+                    'sorts' => ['id:desc' => 'الأحدث', 'id:asc' => 'الأقدم', 'name:asc' => 'الاسم', 'products:desc' => 'الأكثر منتجات'],
+                ])
+
                 <a href="/addsection" class="btn-add-product shadow-sm">
                     إضافة قسم
                     <i class="bi bi-plus-lg ms-2"></i>
@@ -24,7 +36,13 @@
             <div class="row g-3 px-2">
 
                 @forelse($sections as $section)
-                    <div class="card-item col-md-4 col-lg-12">
+                    <div class="card-item col-md-4 col-lg-12"
+                        data-row="{{ json_encode([
+                            'id' => $section->cat_id,
+                            'name' => (string) $section->cat_name,
+                            'content' => $section->products_count ? 'full' : 'empty',
+                            'products' => $section->products_count,
+                        ]) }}">
                         <div class="card border-0 shadow-sm rounded-4 overflow-hidden position-relative bg-white">
                             <div class="card-body p-2">
 

@@ -36,7 +36,7 @@ class SectionController extends Controller
     {
         try {
 
-            $sections = Category::all();
+            $sections = Category::withCount('products')->get();
 
             return view('Sections.sections', compact('sections'));
 
