@@ -70,11 +70,14 @@ class CategorieController extends Controller
     {
         try {
 
-            $Subcategory = Subcategory::with('category')->get();
+            $Subcategory = Subcategory::with('category')->withCount('products')->get();
+
+            // أقسام قائمة الفلاتر
+            $filterSections = Category::orderBy('cat_name')->get();
 
             return view(
                 'Categories.categorieManagement',
-                compact('Subcategory')
+                compact('Subcategory', 'filterSections')
             );
 
 
