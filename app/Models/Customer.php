@@ -27,6 +27,11 @@ class Customer extends Model
                     ->withTimestamps();
     }
         
+    public function orders()
+    {
+        return $this->hasMany(Order::class, 'customer_id', 'customer_id');
+    }
+
     public function paymentMethods()
     {
         return $this->hasMany(

@@ -13,7 +13,7 @@ class CustomerController extends Controller
     public function Customers()
     {
         try {
-            $customers = Customer::all();
+            $customers = Customer::withCount('orders')->get();
             return view('Customers.customers', compact('customers'));
         } catch (\Exception $e) {
             return redirect()->back()->with('error', 'حدث خطأ أثناء جلب العملاء');
