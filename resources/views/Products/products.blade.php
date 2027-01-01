@@ -13,6 +13,51 @@
         // تنسيق السعر: 150 بدل 150.00 و 150.5 بدل 150.50
         $formatPrice = fn ($value) => rtrim(rtrim(number_format((float) $value, 2), '0'), '.');
         $discountedCount = $products->filter(fn ($p) => $p->discount)->count();
+
+        // قائمة الفلاتر: الألوان والمقاسات المستخدمة في المنتجات المعروضة
+        $filterColors = $products->flatMap->colors
+            ->filter(fn ($c) => trim((string) $c->color_name) !== '')
+            ->unique(fn ($c) => trim($c->color_name))
+            ->sortBy(fn ($c) => trim($c->color_name))
+            ->mapWithKeys(fn ($c) => [trim($c->color_name) => ['label' => trim($c->color_name), 'color' => $c->color_code]]);
+        $filterSizes = $products->flatMap->sizes
+            ->map(fn ($s) => trim((string) $s->size_name))->filter()->unique()->sort(SORT_NATURAL)
+            ->mapWithKeys(fn ($size) => [$size => ['label' => $size]]);
+
+        $filters = [
+            'section' => [
+                'type' => 'select',
+                'label' => 'القسم',
+                'all' => 'كل الأقسام',
+                'options' => $filterSections->pluck('cat_name', 'cat_id'),
+            ],
+            'category' => [
+                'type' => 'checks',
+                'label' => 'الفئة',
+                'dropdown' => 'كل الفئات',
+                'parent' => 'section',
+                'options' => $filterCategories['options'],
+            ],
+            'color' => ['type' => 'checks', 'label' => 'اللون', 'dropdown' => 'كل الألوان', 'options' => $filterColors],
+            'size' => ['type' => 'checks', 'label' => 'المقاس', 'pills' => true, 'options' => $filterSizes],
+            'price' => ['type' => 'range', 'label' => 'السعر'],
+        ];
+
+        if ($discountMode) {
+            $filters['ends'] = [
+                'type' => 'segment',
+                'label' => 'ينتهي الخصم خلال',
+                'options' => ['3' => '3 أيام', '7' => 'أسبوع', '30' => 'شهر'],
+            ];
+            $sorts = ['days:asc' => 'الأقرب انتهاءً', 'percent:desc' => 'الأكبر خصماً', 'price:asc' => 'السعر: من الأقل', 'price:desc' => 'السعر: من الأعلى'];
+        } else {
+            $filters['discount'] = [
+                'type' => 'segment',
+                'label' => 'حالة الخصم',
+                'options' => ['yes' => 'مخفّض', 'no' => 'بدون خصم'],
+            ];
+            $sorts = ['id:desc' => 'الأحدث', 'id:asc' => 'الأقدم', 'price:asc' => 'السعر: من الأقل', 'price:desc' => 'السعر: من الأعلى', 'name:asc' => 'الاسم'];
+        }
     @endphp
 
     <style>
@@ -95,6 +140,8 @@
                     <input type="text" class="search-input" placeholder="Search" id="sectionSearch">
                 </div>
 
+                @include('Layouts.partials.filters', ['title' => 'تصفية المنتجات'])
+
                 @if ($discountMode)
                     <a href="/products" class="btn-add-product shadow-sm">
                         كل المنتجات
@@ -139,9 +186,24 @@
                     $daysLeft = ($hasDiscount && $discount->end_date)
                         ? (int) \Carbon\Carbon::today()->diffInDays(\Carbon\Carbon::parse($discount->end_date)->startOfDay(), false)
                         : null;
+
+                    // بيانات المنتج لقائمة الفلاتر
+                    $filterData = [
+                        'id' => $product->p_id,
+                        'name' => (string) $product->p_name,
+                        'section' => $product->subcategory?->cat_id,
+                        'category' => $filterCategories['ids'][$product->subcat_id] ?? null,
+                        'color' => $product->colors->map(fn ($c) => trim((string) $c->color_name))->unique()->values(),
+                        'size' => $product->sizes->map(fn ($s) => trim((string) $s->size_name))->unique()->values(),
+                        'price' => round($finalPrice, 2),
+                        'discount' => $hasDiscount ? 'yes' : 'no',
+                        'percent' => $discountPercent,
+                        'days' => $daysLeft ?? 9999,
+                        'ends' => $daysLeft === null ? [] : array_values(array_filter([3, 7, 30], fn ($limit) => $daysLeft <= $limit)),
+                    ];
                 @endphp
 
-                <div class="col-12 col-md-6 col-xl-4 card-item"
+                <div class="col-12 col-md-6 col-xl-4 card-item" data-row="{{ json_encode($filterData) }}"
                     @if ($loop->first && !$discountMode)
                         data-intro="بطاقة المنتج: تظهر لك هنا صورة المنتج، اسمه، وسعره بشكل سريع ومختصر."
                         data-step="1"

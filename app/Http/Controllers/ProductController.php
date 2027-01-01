@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use App\Models\Category;
 use App\Models\Product;
 use App\Models\Color;
 use App\Models\ProductImage;
@@ -76,12 +77,18 @@ class ProductController extends Controller
         try {
             $products = Product::with([
                 'subcategory',
+                'colors',
+                'sizes',
                 'discount' => function ($query) {
                     $query->where('end_date', '>=', Carbon::today());
                 }
             ])->get();
 
-            return view('Products.products', compact('products'));
+            // بيانات قائمة الفلاتر
+            $filterSections = Category::orderBy('cat_name')->get();
+            $filterCategories = Subcategory::filterOptions();
+
+            return view('Products.products', compact('products', 'filterSections', 'filterCategories'));
 
         } catch (\Throwable $e) {
             Log::error('Products list failed', ['error' => $e->getMessage()]);
