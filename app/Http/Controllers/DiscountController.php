@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Discount;
+use App\Models\Category;
 use App\Models\Product;
+use App\Models\Subcategory;
 use Carbon\Carbon;
 
 
@@ -31,6 +33,8 @@ class DiscountController extends Controller
             })
                 ->with([
                     'subcategory',
+                    'colors',
+                    'sizes',
                     'discount' => function ($query) {
                         // تحميل بيانات الخصم الفعال مع المنتج
                         $query->where('end_date', '>=', Carbon::today());
@@ -41,7 +45,11 @@ class DiscountController extends Controller
             // وضع الخصومات: تظهر أزرار تعديل الخصم وحذفه فقط
             $discountMode = true;
 
-            return view('Products.products', compact('products', 'discountMode'));
+            // بيانات قائمة الفلاتر
+            $filterSections = Category::orderBy('cat_name')->get();
+            $filterCategories = Subcategory::filterOptions();
+
+            return view('Products.products', compact('products', 'discountMode', 'filterSections', 'filterCategories'));
 
         } catch (\Exception $e) {
             return redirect()->back()->with('error', 'حدث خطأ أثناء جلب المنتجات المخفضة');
