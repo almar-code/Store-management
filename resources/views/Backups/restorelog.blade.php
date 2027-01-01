@@ -20,6 +20,19 @@
             </div>
 
             <div class="ms-auto d-flex gap-2">
+                @include('Layouts.partials.filters', [
+                    'title' => 'تصفية السجل',
+                    'filters' => [
+                        'date' => ['type' => 'period', 'label' => 'التاريخ'],
+                        'status' => [
+                            'type' => 'checks',
+                            'label' => 'الحالة',
+                            'options' => collect(\App\Models\BackupRestore::STATUSES)->map(fn ($s) => ['label' => $s['label']]),
+                        ],
+                    ],
+                    'sorts' => ['id:desc' => 'الأحدث', 'id:asc' => 'الأقدم'],
+                ])
+
                 <a href="{{ url('backup-restores') }}" class="at-btn" title="تحديث الصفحة">
                     <i class="bi bi-arrow-clockwise"></i>
                 </a>
@@ -88,7 +101,12 @@
                             $info = $restore->statusInfo();
                             $canUndo = $restore->status === 'success' && $restore->safety_file && isset($files[$restore->safety_file]);
                         @endphp
-                        <tr class="card-item">
+                        <tr class="card-item"
+                            data-row="{{ json_encode([
+                                'id' => $restore->id,
+                                'date' => $restore->created_at->timestamp,
+                                'status' => $restore->status,
+                            ]) }}">
                             <td><span class="at-num">#{{ $restore->id }}</span></td>
                             <td class="fw-bold">
                                 <span class="at-file">
